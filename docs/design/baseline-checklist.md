@@ -184,6 +184,13 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 - 两个项目改为依赖 npm 上的 `@base-client/toolkit`、`@base-client/frame` `^0.1.0`，去掉 yalc（`.yalc`、`yalc.lock`、lock 中的 link 记录）与 deb-installer 的直接依赖（问卷 `5f115a95`、整合 `3945f9e`）；九个包全部从 npmmirror 安装，无官方 electron-builder 系列包。验证：问卷单测 29 + 34 通过；两个项目 Windows x64 安装包打包成功。
 - 后续顺序：重新生成 Mac 测试包 `baseline-linux-kit`（项目已不需要 yalc，打包脚本改为直接 npm install）→ 四台测试机全功能验证（K13 / K20 / F13）→ 推送两个项目 → 收尾。测试包 `baseline-linux-kit` 的源码快照与 `mac/build-all.sh`（只 yalc 发布两个改版包）尚未更新，npm 发布后重新生成。
 
+**交接（2026-11-28 收工）**
+
+- 已完成：九个 @base-client 包全部发布到 npm（electron-builder 系列 `-bc.1`、deb-installer / toolkit / frame `0.1.0`）；两个项目改为依赖 toolkit / frame `^0.1.0` 并去掉 yalc。提高 Electron 上限用户决定先不记。
+- 待用户回复：§8.4 两处过时要不要改 —— ①「收尾」中的「toolkit / frame 正式发布」已完成应删去；② K13 / K20 / F13 已实现只差测试机验证，挪到「三、等条件满足的验证与收尾」。
+- 下一步（待用户确认）：重新生成测试包 `baseline-linux-kit`（源码快照换成当前提交，打包脚本改为直接 npm install）→ 四台测试机全功能验证。
+- 未推送：问卷 `feature-base-client`（`5f115a95`）、整合（`3b3d9cb`、`3945f9e`）；toolkit 本次收工的清单提交。toolkit / frame / deb-installer / 改版仓库的 main 已推到 GitHub（发布前）。
+
 ### 8.0.0 2026-11-27
 
 - K13 + K20 + F13 讨论定稿并实现（详见各条目）：安装标识按客户端区分（deb 包名 = name、`/opt/<appId>`、数据目录 `<appData>/<name>`、`--replaces=guojiajiance`）；Linux 大版本安装封装为 `@base-client/deb-installer`（系统安装器 → 终端 + 一次 pkexec → 静默），交出后客户端退出；electron-builder 改用「官方包 + 补丁」生成的 `@base-client/builder-util` / `@base-client/app-builder-lib`；龙芯 `--arch loongarch64`（旧世界）/ `loong64`（新世界，留位置报错）。
