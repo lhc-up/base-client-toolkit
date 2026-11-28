@@ -180,7 +180,10 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 - 发布后验证：frame 与两个项目去掉这六个包的 yalc 引用，改从 npmmirror 安装（frame `a4f8ee5` 提交 lock）；依赖树中无官方同系列包；frame 单测 390 项通过；问卷 Windows x64 安装包打包成功。两个项目的 `package.json` / `package-lock.json`（去掉了 app-builder-lib、builder-util 的 yalc 引用）未提交，等 toolkit、frame 发布后一并改为版本号依赖。
 - **deb-installer 0.1.0 已发布到 npm（2026-11-28）**：用户定版本 0.1.0（测试机验证完、接口定下后再升 1.0.0）；补 author lhc-up、repository / homepage / bugs（`github.com/lhc-up/base-client-deb-installer`，已推送 main `4e91e51`）、publishConfig（public、registry.npmjs.org）、MIT LICENSE（Copyright (c) 2026 lhc-up）；README 加安装命令与「待测试机验证」。npmmirror 已同步（手动触发过）。toolkit 依赖改为 `^0.1.0`，从 npmmirror 安装，单测 657 项通过。
 - npm 新包首次发布会先出现占位版本 `0.0.0-stage`（npm 分阶段发布功能），正式版约 2～4 分钟后出现；npmmirror 可能先同步到占位版本，需手动触发同步。
-- 下一模块：toolkit、frame 的发布确认。测试包 `baseline-linux-kit` 的源码快照与 `mac/build-all.sh`（只 yalc 发布两个改版包）尚未更新，npm 发布后重新生成。
+- **toolkit 0.1.0、frame 0.1.0 已发布到 npm（2026-11-28），九个包全部发布完成**。两者统一：license 改为 MIT 并补 LICENSE（Copyright (c) 2026 lhc-up）、repository / homepage / bugs 指向各自 GitHub 仓库（发布前已推送 main：toolkit `42e4aa4`、frame `247044b`）、publishConfig（public、registry.npmjs.org）、README 开头加「安装」一节（安装命令、peer 依赖表、electron 注明只在 22 上验证过）。toolkit 另补 author、description、keywords；frame 的 peer electron 由 `>=22.0.0` 改为 `>=22 <29`（与 toolkit 一致），bin 路径去掉 `./`。`engines` 两者保持现状。
+- 两个项目改为依赖 npm 上的 `@base-client/toolkit`、`@base-client/frame` `^0.1.0`，去掉 yalc（`.yalc`、`yalc.lock`、lock 中的 link 记录）与 deb-installer 的直接依赖（问卷 `5f115a95`、整合 `3945f9e`）；九个包全部从 npmmirror 安装，无官方 electron-builder 系列包。验证：问卷单测 29 + 34 通过；两个项目 Windows x64 安装包打包成功。
+- 待定：提高 Electron 上限（现在 `>=22 <29`，Electron 已到 45）记在哪个条目，等用户确定。要做的事：对照 Electron 23～目标版本 Breaking Changes 核对 toolkit 用到的 API（已知 `protocol.registerFileProtocol` 25 起弃用、`File.path` 32 移除）；验证 electron-builder 24.13.3 与 bytenode 在新版本上可用；目标版本上实测。业务约束：Electron 23 起不支持 Windows 7/8/8.1，龙芯旧世界只有 22.3.27。做完后 toolkit、frame 一起发 0.2.0。
+- 后续顺序：重新生成 Mac 测试包 `baseline-linux-kit`（项目已不需要 yalc，打包脚本改为直接 npm install）→ 四台测试机全功能验证（K13 / K20 / F13）→ 推送两个项目 → 收尾。测试包 `baseline-linux-kit` 的源码快照与 `mac/build-all.sh`（只 yalc 发布两个改版包）尚未更新，npm 发布后重新生成。
 
 ### 8.0.0 2026-11-27
 
