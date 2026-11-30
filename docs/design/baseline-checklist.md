@@ -177,6 +177,8 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 - 本机试跑（临时目录，Node 22.15.1）：两个快照 `npm ci` 通过；问卷热更新包 + Linux x64 `--dir`、整合热更新包 + `loongarch64 --dir` 打包成功；deb 只能在 Mac 上打，未在本机验证。
 - 试跑中发现（待用户确认归属）：`.env.mock` 未声明而代码引用了 `BC_CDN_CONFIG_URL` 时，frame `user-env-plugin.js` 的「替换为 undefined 并警告」路径令编译失败（`dep.loc = node.loc` 时 `node.loc` 为 undefined，webpack 5.111.1 `Dependency.js` 的 loc setter 抛 `Cannot use 'in' operator to search for 'start' in undefined`）。测试包脚本的 `.env.mock` 已声明该变量，不受影响。
 
+- 测试包第 17 步（旧客户端按旧方式自动更新到新包）本期不测（用户决定）：本期是大版本，靠重新安装客户端升级，上一版测试包未下发过、旧 deb 已不在；测试包 `linux/README.md` 与 `results.md` 已标注，Mac 上已打好的包不用重打。
+
 **交接（2026-11-30）**
 
 - 下一步：用户在 Mac 上 `bash mac/build-all.sh` → 四台测试机第 0～20 步 → 交回 `result-*.tar.gz`。
