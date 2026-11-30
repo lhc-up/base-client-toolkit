@@ -179,9 +179,12 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 
 - 测试包第 17 步（旧客户端按旧方式自动更新到新包）本期不测（用户决定）：本期是大版本，靠重新安装客户端升级，上一版测试包未下发过、旧 deb 已不在；测试包 `linux/README.md` 与 `results.md` 已标注，Mac 上已打好的包不用重打。
 
+- 测试机结果（2026-11-30，统信 UOS 20 Pro arm64 全部步骤、麒麟 V10 SP1 arm64 日志）：第 1～16 步通过（大版本：统信 `deepin-deb-installer`、麒麟 `kylin-installer`，交出后约 5 秒客户端退出，为启动判断的 timeout，按设计）；第 19 步自动启动显示 2.7.3 属正常（第 6 步热更包在 `~/.config/questionaire/UserData/Packages`，卸载不删；测试说明已改）。**第 18 步发现问题（并入 K20，用户确认方案 A）**：静默安装成功、但结果文件没写、客户端没有重新启动——deb 安装前脚本 `pkill -f <包名>` 结束了命令行里带包名与 `~/.config/<名字>/…` 结果文件路径的后台脚本（dpkg 本身不受影响，安装完成）；取消时不运行安装前脚本，故正常。终端安装（龙芯）的脚本同样带包名，窗口可能被关掉。修复：deb-installer 0.1.1（`d08d824`，已推送、已发布，npmmirror 已同步）——终端与静默的参数写入工作目录参数文件，命令行只有 `bash <脚本> <参数文件>`，dpkg 用工作目录里的 `package.deb` 链接，终端日志用 `tee -a /dev/fd/3`；单测 47 项。两个项目 lock 更新到 0.1.1（问卷 `39a86481`、整合 `391bc26`）。测试包重新生成（快照为上述提交，第 18 步补判定：日志有 `"status":"success"`），本机试跑 `npm ci` + 问卷 Linux x64 `--dir` 通过，`app.asar` 含新代码。
+- 测试脚本：`1-check-debs.sh` 消除 `dpkg-deb -c | grep -q` 的断开管道提示；`2-install.sh` / `5-uninstall.sh` / `7-old-install.sh` 执行 dpkg 前等待 dpkg 锁（最多 5 分钟，需 fuser）。测试中一次「系统时间相差较大」自行恢复，原因未确认（测试机环境）。
+
 **交接（2026-11-30）**
 
-- 下一步：用户在 Mac 上 `bash mac/build-all.sh` → 四台测试机第 0～20 步 → 交回 `result-*.tar.gz`。
+- 下一步：用户在 Mac 上用新测试包重新 `bash mac/build-all.sh` → 测试机重测（重点：第 18 步；龙芯第 7 步终端安装；麒麟补填 results.md）→ 交回 `result-*.tar.gz`。
 - 待用户确认：上面 frame 未声明变量编译失败的问题并入哪一条。
 
 ### 8.0 2026-11-28
