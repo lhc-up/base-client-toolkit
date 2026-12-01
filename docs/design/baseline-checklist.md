@@ -186,7 +186,7 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 
 - **麒麟齿轮图标结论（用户确认撤回）**：重启任务栏后旧版本（未改）每次都显示产品图标；在干净的任务栏上按「装问卷 → 打开 → 卸载 → 装整合 → 打开 → 再装问卷 → 打开整合」复现，均正常。判定为麒麟任务栏长时间测试（反复安装卸载两个同类名客户端、root 运行）后的异常状态，属测试机环境，客户端不改。整合以 `ef7bfd2` revert `bd29fd2`（与 `391bc26` 代码一致，切换方式与 develop 一致）。测试包整合快照改为 `ef7bfd2`，第 10 步改为提示「齿轮时先重启任务栏，重启后正常不算问题」，`icon-check.sh` 保留。
 
-- **龙芯 Loongnix 20（loongarch64）全功能验证通过（2026-12-01，测试包整合 `ef7bfd2`、问卷 `39a86481`）**：第 1～19 步通过（17 本期不测）。大版本（问卷 2.8.0、整合 1.6.0）均走终端 `/usr/bin/x-terminal-emulator`（龙芯安装器停用，日志记录跳过原因），装完显示新版本；第 18 步 `"status":"success"` 且自动启动；第 19 步 `unauthorized`（126）且自动启动；模拟后台无转发失败。至此 K13 / K20（含 deb-installer 0.1.1）/ F13 在统信 UOS 20 Pro arm64、麒麟 V10 SP1 arm64、Loongnix 20 loongarch64 验证通过；openKylin x64 本轮未测（11-24 为旧安装方式）。
+- **龙芯 Loongnix 20（loongarch64）全功能验证通过（2026-12-01，测试包整合 `ef7bfd2`、问卷 `39a86481`）**：第 1～19 步通过（17 本期不测）。大版本（问卷 2.8.0、整合 1.6.0）均走终端 `/usr/bin/x-terminal-emulator`（龙芯安装器停用，日志记录跳过原因），装完显示新版本；第 18 步 `"status":"success"` 且自动启动；第 19 步 `unauthorized`（126）且自动启动；模拟后台无转发失败。同日 openKylin 1.0.1 x64：`results.md` 填到第 7 步，第 8～19 步按日志核对通过（整合 1.5.0 → 热更 1.5.1 → 大版本经 `kylin-installer` 到 1.6.0 并进入子应用；问卷大版本经 `kylin-installer`；第 18 步 `success`、第 19 步 `unauthorized`（127）后自动启动显示 2.7.3）。**至此 K13 / K20（含 deb-installer 0.1.1）/ F13 在四个 Linux 组合（openKylin x64、统信 arm64、麒麟 arm64、Loongnix loongarch64）全功能验证通过。**
 
 **交接（2026-11-30）**
 
