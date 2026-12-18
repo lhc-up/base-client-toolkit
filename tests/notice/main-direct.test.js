@@ -40,8 +40,9 @@ beforeEach(() => {
 });
 
 describe('direct', () => {
-    it('unregistered event throws', () => {
-        expect(() => Notice.direct('foo.unknown', 1, {})).toThrow(/not registered/);
+    it('unregistered event is dropped without looking up the window', () => {
+        expect(() => Notice.direct('foo.unknown', 1, {})).not.toThrow();
+        expect(BrowserWindow.fromId).not.toHaveBeenCalled();
     });
 
     it('sends args as array to the window returned by fromId(windowId)', () => {

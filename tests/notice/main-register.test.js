@@ -57,11 +57,11 @@ describe('Notice.register', () => {
 });
 
 describe('Notice.unregister', () => {
-    it('removes namespace so broadcast throws not registered', () => {
+    it('removes namespace so late notifications are dropped', () => {
         Notice.init({ userSchemas: [] });
         Notice.register({ namespace: 'pkg', events: ['b'] });
         expect(Notice.unregister('pkg')).toBe(true);
-        expect(() => Notice.broadcast('pkg.b')).toThrow(/not registered/);
+        expect(() => Notice.broadcast('pkg.b')).not.toThrow();
         expect(readMetaList()).toEqual([]);
     });
 

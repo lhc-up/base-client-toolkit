@@ -6,6 +6,7 @@
 - 平台顺序：Windows 先，Linux / 龙芯在后，但**全部条目都属于基线**，不是可选项。
 - 状态：`待确认` → `待做` → `进行中` → `已完成`。用户确认后把「待确认」改为「待做」。
 - 编号一经分配不再复用；已完成的条目保留编号并标注完成日期。
+- 发布约定（2026-12-18 用户定）：后续修复先积累，等用户明确要求再集中发布 npm。未发布版本不写入业务项目的正式依赖与锁文件；本地联调用源码或临时 tgz 验证，集中发布前重新打包。
 
 ## 1. 执行顺序（配对组）
 
@@ -50,6 +51,7 @@
 | K20 | P3 | 已完成（2026-12-01 四个 Linux 组合（openKylin x64、统信 UOS arm64、麒麟 V10 arm64、Loongnix loongarch64）全功能验证通过，见 §8.0；含 deb-installer 0.1.1 修复静默安装后不重新启动） | Linux 大版本安装：龙芯开 xterm 执行 `sudo dpkg -i`，其他发行版 `xdg-open` 交给 deb 的默认打开方式（不一定是安装器，成功只表示已打开），失败再 sudo-prompt 静默 `dpkg -i` | 已定方向：按系统定向（麒麟、统信、龙芯）——该系统的安装器存在就直接调用它，否则用该系统默认终端执行 `sudo dpkg -i`（失败再 `apt-get install -f -y`），客户端启动后自己退出、安装前脚本的 pkill 保留、脚本忽略关闭窗口的信号。各系统安装器与终端的程序名及参数见后文验证结果；打开安装器（或终端）后客户端正常退出（2026-11-27 用户决定方案 b：develop 的 xdg-open 路径不退出无注释、更像未处理，龙芯路径注释要求终端关闭后退出防止客户端挂起；大版本强制，不退出只会留下停在「下载完成」的启动页、用户也用不了旧版本）。实现要求：安装器与终端以 `spawn` + `detached: true`、不接输出、`unref()` 与客户端脱离，全流程测试须验证客户端退出后安装器 / 终端照常可用 | 与 K13 一起出方案；2026-11-26 验证（`baseline-linux-kit/linux/verify-installer.sh`，按生产流程：已知安装器名单+默认打开方式+读 .desktop 的 Exec；终端按 x-terminal-emulator 实际指向的程序选参数、带标题失败去标题重试、一律 `bash <脚本> <参数>`；成败按 dpkg-query 核对版本）：麒麟 V10 SP1 安装器 `/usr/bin/kylin-installer`、终端 `x-terminal-emulator -T 标题 -e`（→ mate-terminal.wrapper）均通过；统信 UOS 20 Pro 安装器 `/usr/bin/deepin-deb-installer`、终端 `x-terminal-emulator -e`（→ deepin default-terminal，不支持 -T，无标题、窗口不居中；2026-11-27 用户决定终端一律不最大化，保持现状；终端安装失败时最后一句提示定为「安装失败，请根据以上信息分析原因。」，安装输出仍同时写入日志文件供客户端读取，提示中不再写日志路径）。2026-11-27 用户决定：安装逻辑封装为独立仓库的 npm 包（暂定 `@base-client/deb-installer`，Node 16 可用，toolkit 依赖它），不做全局配置与工厂函数，只传函数参数。5 个函数（均异步、不抛异常）：独立 `openInstaller`（系统安装器）、`installInTerminal`（终端 + 一次 pkexec，无则终端 sudo）、`installSilently`（只弹系统密码框、后台安装，脱离客户端的后台脚本 + 结果文件 + 可选重启）；流程 `installDeb`（安装器 → 终端 → 静默）、`installDebFromTerminal`（终端 → 静默），参数平铺透传，仅在未能交出（no-installer / no-terminal / no-pkexec / launch-failed）时进入下一层，交出后不回头。共用参数 `debPath`（必填）、`packageName` / `version`（可选期望值，不一致返回 package-mismatch；实际值由 `dpkg-deb -f` 读出，读不出返回 invalid-deb）、`timeout`（默认 5000 ms）、`logger`；各层参数 `installers`、`terminals`、`title`、`allowSudo`、`logFile`、`messages`（start / success / failed / unauthorized / pressEnter）、`resultFile`、`relaunch`。返回 `{ started, method, program, packageName, version, logFile?, resultFile?, attempts? }` 或 `{ started: false, reason, detail, attempts? }`；退出客户端由调用方负责。静默安装需先写验证脚本在四台机器上验证后再接入流程均通过。麒麟安全中心：终端安装会提示「发现未认证应用执行」（bash 读脚本也会），安装器与终端都会提示「发现未知来源应用安装」——用户决定接受（安装器优先，终端兜底时多一次「允许」），「未知来源」属包认证 / 签名问题以后再说；统信测试机开着开发者模式，未签名包是否被拦未测。龙芯 Loongnix 20：终端 `x-terminal-emulator -T 标题 -e`（→ mate-terminal.wrapper）、mate-terminal、xterm 均通过，无安全中心提示；安装器 `/opt/apps/appinstaller/apps/AppInstall`（`app-installer.desktop`）能装上，但一打开就以 pkexec 执行 `apt autoremove --purge -y <deb>`（日志「入参」），可能连带卸载系统中无依赖的自动安装包，无公开资料；龙芯安装器（2026-11-27 用户决定）：暂不使用，但代码里保留它的探索结果、只是跳过——已知安装器名单中保留 `app-installer.desktop` 一项并标为停用，写明程序路径 `/opt/apps/appinstaller/apps/AppInstall`、`Exec=… %U` 与停用原因；龙芯因此走「终端 + pkexec」。停用原因（据查）：官方源 Loongnix 20 `DaoXiangHu-stable` 仅有 `appinstaller 1.0.0-1.lnd.1`（2021-09，维护者 wangxin01@loongson.cn，桌面组件包 Recommends），包内程序只含 `pkexec apt install`、菜单入口为 `软件包安装器.desktop`；测试机却是 `app-installer.desktop` 且日志执行 `pkexec apt autoremove --purge -y <deb>`，来源不明；打包粗糙（带 .o / Makefile、主页为模板占位）、多年未更新；网上无公开资料。openKylin 1.0.1（x64）：安装器 `/usr/bin/kylin-installer`（授权框「麒麟安装器安装软件包需要认证」，无安全中心提示）、终端 `x-terminal-emulator -T 标题 -e`（→ mate-terminal.wrapper）、mate-terminal 均通过。四台验证完成。2026-11-27 兜底改「终端窗口 + pkexec（需 root 的部分合成一次 `pkexec /bin/bash -c 'dpkg -i "$1" || apt-get install -f -y'`），无 pkexec 退回终端 sudo」验证（`verify-pkexec.sh`）：四台均为系统图形密码框、只弹一次，终端可见安装输出，成功 3 秒关闭、失败等回车；取消与关闭密码框返回码相同——麒麟 V10、openKylin 127，统信、龙芯 126，生产上 126/127 合成一句「未获得授权，未安装（已取消或密码错误）」不重试；损坏包时补依赖成功使 pkexec 返回 0，按 dpkg-query 正确判为失败；麒麟「未认证应用执行」只在首次弹（同内容脚本允许后不再问，推断），「未知来源应用安装」每次都有；2026-11-27 已实现、待测试机全功能验证：仓库 base-client-deb-installer（`@base-client/deb-installer@0.0.1`，5 个函数，40 个单测含真实执行安装脚本，`bb34af1`）；toolkit `installApp` 的 Linux 分支改调 `installDeb` 并交出后退出、新增 `consumeInstallResult`、去掉 `@vscode/sudo-prompt`（`f92b71a`）；两个宿主传期望包名与 `relaunch: /usr/bin/<name>`、启动时报告上一次静默安装结果。静默安装未在真机验证（测试包第 18、19 步） |
 | K21 | P2 | 已完成（2026-11-23，toolkit 本次提交） | `pkg.download` 先写 `UserData/Packages/<uuid>.tmp-<uuid>`，下载中途进程退出（用户退出、崩溃、断电）时临时文件残留；启动时只清理 `.asax` 临时副本，不清理下载残留，会一直累积（每个最大一个完整包） | 用户决定（只改包下载，不动 `libs/download` 与资源下载）：临时文件放在下载目录的 `.downloading/` 下（同一磁盘，完成后直接改名），每次运行第一次下载前整个清空，并删除旧版本直接放在下载目录下的 `<uuid>` / `<uuid>.tmp-<uuid>`；选包不认该目录 | 单测；整合打包实测：下载途中强制结束后残留只在 `.downloading/`（13 MB），再次启动第一次下载前被清除 |
 | K22 | P2 | 已完成（2026-11-25） | toolkit 有 5 条单测只能在 Windows 上通过：`tests/capability/update/update.test.js` 暂存安装程序 3 条、`tests/main-libs-pkg.test.js` dev server 来源 2 条。原因是单测模拟的平台与运行单测的系统不一致：功能代码校验路径按模拟平台（`path.win32` / `path.posix`），拼接与解析暂存目录、判断入口是否绝对路径用当前系统的 `path`，写死的 `C:\...`、`D:/...` 在 macOS 上不是绝对路径（Mac Node 22.15.1 实测 651/656）。真实运行时平台与系统一致，功能代码无问题 | 只改单测（用户决定两个文件统一全改）：写死的 Windows 盘符路径全部改为按当前系统生成的绝对路径（`path.resolve('/Temp')` 等；`/Temp` 对 `path.win32` 也是绝对路径，模拟 win32 的分支照样覆盖） | 本机全量 657 条通过；把注入的 `path` 换成 `path.posix` 模拟 macOS：改前正好复现这 5 条失败，改后全部通过 |
+| K23 | P0 | 进行中（2026-12-18 修复与验证完成；用户定暂不发布，攒一攒） | Notice.broadcast / direct 对未注册事件直接抛错，通知异常可能打断下载进度回调或把已成功的操作变为失败；窗口已关闭或单个窗口发送失败也可能中断调用方 | 用户确认：运行期发送不向调用方抛异常，未声明/格式错误事件丢弃并限频 WARN；无窗口/无订阅者/目标已关闭正常忽略；单个窗口发送失败记 ERROR 并继续其他窗口，日志失败也隔离。注册阶段 schema 校验和命名冲突仍抛错，preload 订阅校验不变。诊断每类 60 秒一次、缓存最多 128 项；toolkit 0.1.2 为本地待发布版本 | 全量 77 文件 678 用例与 lint 通过；整合 3 个回归及 Electron 22 真实 IPC/网络/归档链路通过，注销 update namespace 后真实下载与首页启动仍正常；问卷 npm test 通过。发布命令已取消，正式依赖与 node_modules 已恢复：问卷 0.1.0、整合 0.1.1。测试本地修复用 BC_TEST_TOOLKIT_ROOT 指向 toolkit 源码，等用户要求集中发布时再接入正式依赖 |
 
 ## 3. frame 条目
 
@@ -166,9 +168,19 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 2. ~~F8 龙芯镜像源：仅写文档，还是 frame 内置镜像配置~~：frame 内置并加检查（2026-11-21）。
 3. ~~问卷 `docs/base-client/已知问题.md` 的既有更新提交（`39fcdf98`）保留还是撤销~~：已关闭，保留（2026-11-21）。
 
-## 8. 进度记录（最近一次：2026-12-01）
+## 8. 进度记录（最近一次：2026-12-18）
 
 > 只记录「做到哪了、下一步做什么」，条目状态以上面各表为准。下次开始时先读本节。
+
+### 8.0 2026-12-18
+
+- 新增 K23：用户在调试中发现 Notice 未注册事件会导致主进程报错，确认按运行期容错方案修复。代码与本机验证完成后，用户决定「这个先不发布，攒一攒」：已中断等待授权的 npm 发布命令，registry latest 仍为 0.1.1；两项目的正式依赖和 node_modules 已恢复到问卷 0.1.0、整合 0.1.1。toolkit 源码保留本地待发布修复（版本暂为 0.1.2）；整合测试用 BC_TEST_TOOLKIT_ROOT 可验证未发布源码，默认旧依赖下明确跳过新 Notice 用例。临时 tgz 只是本轮测试快照，后续集中发布前须重新打包；未经用户明确要求不再自行发布。
+- 问卷/整合 develop 差异清单 Z2 完成：toolkit `pkg.download` 增加可选 AbortSignal，取消本次下载后等请求关闭并清理临时文件；其他并行下载不受影响。整合启动页补通取消接口，断网显示失败，重试隔离旧任务。已通过包模块取消测试、整合回归测试、真实 Electron IPC/网络/归档验证和 Windows x64 打包。
+- 用户授权后已发布 `@base-client/toolkit@0.1.1` 到 npm，latest=0.1.1，正式 tarball 的 integrity 与验证包和整合锁文件一致。逐条处理的业务进度继续以 `D:/Desktop/npm/develop-diff-2026-12-01.md` 为准；Z4 已在整合接入层完成（先分流大版本、立即启动异常接回原有失败界面），共 11 个回归用例、lint、正式 toolkit 与本地待发布源码两种 Electron 验证通过。业务清单整体 9/42，下一条第 11 条 Z3；本次未新增发布或调整正式依赖。
+- Z3 后续已完成：整合接入层接通 toolkit 既有安装包下载取消，等待旧任务清理后重试，隔离旧进度、完成回调与待安装路径。新增 8 个回归用例，总计 19 个通过，lint 与 Z3 真实 Electron/HTTP/文件取消验证、Z2/Z4 Electron 回归通过；安装器仅记录调用，未执行真实安装。业务清单更新为整体 10/42，下一条第 12 条 Z5。未改 toolkit 实现、未新增发布或调整正式依赖；K23 继续按用户决定攒后再发布。
+- Z5 已核实并由用户标记正常（2026-12-18）：复用主窗口是已确认的新架构行为，页面入口加载失败在 develop 也没有恢复处理，本次迁移不优化，后续另议。本条关闭、未改代码、不计入已修复；业务清单整体仍为 10/42，下一条第 13 条 Q3。
+- Q3 已完成（2026-12-18 用户选 1）：问卷交互测评 iframe 的 MAC 读取从旧 window 全局字段改为现有 Vuex 状态，原消息协议和业务保持不变；实际 Vuex 映射与发送方法验证通过，npm test 退出码 0（35 个主进程用例、34 个渲染用例通过，日志收尾警告已记录到业务差异清单，未扩展修复）。整体 11/42，下一条第 14 条 Q6；未改 toolkit 实现、未发布。
+- 本地 Git 归档（2026-12-18 用户要求）：问卷 Q3 提交为 `96def822`，整合 Z2/Z3/Z4 与回归验证提交为 `312e37a`；toolkit 本轮归档下载 AbortSignal 支持、Notice 运行期容错及相关测试、设计与进度记录。Git 提交不代表 npm 发布：本地源码版本 0.1.2 继续待集中发布，正式依赖仍为问卷 0.1.0、整合 0.1.1；本轮不推送远端。总差异清单在仓库外，提交汇总继续记录于 `D:/Desktop/npm/develop-diff-2026-12-01.md`。
 
 ### 8.0 2026-11-30
 
@@ -339,6 +351,7 @@ pmase-client-electron-builder`（`1c34eff`），未建远程。
 
 | # | 问题（简） |
 |---|---|
+| K23 | Notice 运行期容错已实现并验证；按用户要求暂不发布，积累后集中发版再更新业务依赖 |
 | F7-S2 | 加密范围（bake 全部文件 / frame 只加密 `.js`），与 F7-S1 加密暂不支持相关 |
 
 **二之一、新发现待确认（§2 / §3）**

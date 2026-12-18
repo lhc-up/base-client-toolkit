@@ -83,6 +83,12 @@ npm test
 
 宿主、包与宿主运行时的完整设计见 `docs/design/host.md`。
 
+### Notice 的运行期发送
+
+`Notice.broadcast('namespace.event', ...args)` 与 `Notice.direct('namespace.event', windowId, ...args)` 不向业务调用方抛异常。未声明或格式错误的事件丢弃并记录 WARN；同类诊断每 60 秒最多记录一次，诊断缓存最多保留 128 项。窗口不存在、已关闭或没有订阅者时正常忽略；单个窗口发送失败记 ERROR 并继续其他窗口。日志失败也不会打断调用方。
+
+`init` / `register` 的 schema 校验和命名冲突仍然抛错。preload 显式订阅时的参数校验保持不变。发送方法返回 `undefined`，不代表接收确认；需要确认对方处理结果的操作使用 Service。
+
 ```js
 const { capability, paths } = require('@base-client/toolkit/main');
 const { download } = require('@base-client/toolkit/main/capability');
@@ -217,6 +223,7 @@ win.loadURL(p.renderer);                                // 主页面；启动页
 包信息为 `{ name, version, env, source, main, renderer, update? }`，三个入口已是可直接使用的值。
 `download` 下载到下载目录（默认 `Cache-Control: no-cache`，可传 `headers`、`integrity`），名称、环境、版本与预期不符时删除文件并抛错；
 卡住的下载由 `libs/download` 的空闲超时结束。`onProgress` 只在主进程内调用、不跨 IPC，节流由调用方决定。
+可传 `signal: controller.signal`（`AbortController`）取消这一次下载；取消会中止网络请求并清理临时文件，Promise 以 `code: 'DOWNLOAD_CANCELLED'` 拒绝，其他下载不受影响。已经取消的 signal 不会发起请求。
 
 #### 与 frame 的约定
 

@@ -13,6 +13,7 @@ function buildElectronMock() {
             removeHandler: vi.fn(channel => { handlers.delete(channel); }),
             removeAllListeners: vi.fn(channel => { listeners.delete(channel); }),
             __handlers: handlers,
+            __listeners: listeners,
         },
         BrowserWindow: { getAllWindows: () => [], fromId: () => null },
     };
@@ -27,6 +28,7 @@ require.cache[electronPath] = {
 const Service = require('../../src/service/main');
 const Notice = require('../../src/notice/main');
 const { asyncChannel } = require('../../src/service/protocol');
+const { META_GET_SCHEMA_CHANNEL } = require('../../src/notice/protocol');
 const { createHost } = require('../../src/host');
 const { definePkg } = require('../../src/runtime');
 const { ipcMain } = electronMock;
@@ -75,7 +77,10 @@ describe('createHost', () => {
 
         expect(await host.unmount('demo')).toBe(true);
         expect(ipcMain.__handlers.has(asyncChannel('foo', 'run'))).toBe(false);
-        expect(() => Notice.broadcast('foo.changed')).toThrow(/not registered/);
+        expect(() => Notice.broadcast('foo.changed')).not.toThrow();
+        const meta = {};
+        ipcMain.__listeners.get(META_GET_SCHEMA_CHANNEL)(meta);
+        expect(meta.returnValue.data.some(schema => schema.namespace === 'foo')).toBe(false);
         expect(order).toEqual([['activate', true], ['deactivate', true]]);
         expect(host.mounted()).toEqual([]);
     });

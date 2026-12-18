@@ -30,6 +30,8 @@ toolkit **不是**统一运行时框架，也**不**向用户运行时代码注�
 
 所有 IPC 序列化经 `serializeForIpc()`（硬编码 `strict: false`）；主端 handler 永不 throw，异常一律封装为 `{ ok: false, error }` 返回；IPC 应答统一信封 `{ ok, data?, error? }`，preload 端解包路径唯一（`if (ok) return data; else throw reviveError(error)`）。
 
+Notice 主端运行期发送（`broadcast` / `direct`）不向调用方抛异常：无效或未注册事件丢弃并记录 WARN，同类诊断每 60 秒最多一次、缓存最多 128 项；已关闭窗口静默跳过；单个窗口发送失败记 ERROR 后继续其他窗口，日志自身失败也须隔离。没有订阅者是正常情况。发送不提供接收确认，需要应答的操作使用 Service。`init` / `register` 的非法 schema 与命名冲突仍抛错；preload 的显式订阅 API 校验保持不变。
+
 ### 2.4 shared/ 进程无关
 
 `shared/` 内代码必须在主进程、渲染进程、preload 三端都可 `require` 且行为一致。禁止依赖 `electron`、`process.env.*`、`fs`、`path` 等任何绑定进程/运行时的 API。准入规则见第 6 章。
@@ -44,7 +46,7 @@ toolkit **不是**统一运行时框架，也**不**向用户运行时代码注�
 
 ### 2.6 模块间依赖方向
 
-Service / Notice / BaseWindow 相互独立，互不 `require`。capability 之间允许 DAG 依赖，libs 可被 capability 复用但不得反向依赖 capability。capability 依然不得顶层 `require` Service / Notice。
+Service / Notice / BaseWindow 相互独立，互不 `require`。Service / Notice 的错误诊断可使用 `main/libs/logger`（Notice 仅在诊断发生时懒加载，并隔离日志失败）。capability 之间允许 DAG 依赖，libs 可被 capability 复用但不得反向依赖 capability。capability 依然不得顶层 `require` Service / Notice。
 
 当前 capability DAG：`os` → `logger`；`store` → `logger`；`update` → `logger`、`os`；`download` / `archive` → `libs/*`（libs 不构成 capability 依赖）。
 
@@ -85,7 +87,7 @@ src/
 依赖方向：`renderer → Service / Notice → main/capability → main/libs → shared`。
 
 - `shared/` 三端可加载，零内部依赖
-- Service / Notice 依赖 `shared/*` 与 `electron`
+- Service / Notice 依赖 `shared/*` 与 `electron`，错误诊断可依赖 `main/libs/logger`
 - `enhance/BaseWindow` 只依赖 `electron` + `lodash.merge`
 - capability 顶层可 `require` `main/paths.js`、`main/libs/*`、`shared/*` 与其它 capability（DAG，禁止环），不得顶层 `require` Service / Notice
 - libs 不得依赖 capability

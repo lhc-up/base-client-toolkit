@@ -43,16 +43,19 @@ describe('broadcast: validation', () => {
         Notice.init({ userSchemas: [{ namespace: 'foo', events: ['evA'] }] });
     });
 
-    it('unregistered namespace throws', () => {
-        expect(() => Notice.broadcast('bar.evA', { x: 1 })).toThrow(/not registered/);
+    it('unregistered namespace is dropped without looking up windows', () => {
+        expect(() => Notice.broadcast('bar.evA', { x: 1 })).not.toThrow();
+        expect(BrowserWindow.getAllWindows).not.toHaveBeenCalled();
     });
-    it('registered namespace but unknown event throws', () => {
-        expect(() => Notice.broadcast('foo.unknown', { x: 1 })).toThrow(/not registered/);
+    it('registered namespace but unknown event is dropped', () => {
+        expect(() => Notice.broadcast('foo.unknown', { x: 1 })).not.toThrow();
+        expect(BrowserWindow.getAllWindows).not.toHaveBeenCalled();
     });
-    it('malformed full event name throws', () => {
-        expect(() => Notice.broadcast('no-dot', {})).toThrow(/malformed/);
-        expect(() => Notice.broadcast('.evA', {})).toThrow(/malformed/);
-        expect(() => Notice.broadcast('foo.', {})).toThrow(/malformed/);
+    it('malformed full event name is dropped', () => {
+        expect(() => Notice.broadcast('no-dot', {})).not.toThrow();
+        expect(() => Notice.broadcast('.evA', {})).not.toThrow();
+        expect(() => Notice.broadcast('foo.', {})).not.toThrow();
+        expect(BrowserWindow.getAllWindows).not.toHaveBeenCalled();
     });
 });
 

@@ -19,7 +19,7 @@ const DEV_MAIN = path.resolve('/proj/app/main/pkg.js');
 /**
  * 真实临时目录 + 注入的描述文件读取：包文件内容即描述文件 JSON（不必构造真实归档）。
  */
-function createHarness({ runtime = {}, fetchJson, startDownload } = {}) {
+function createHarness({ runtime = {}, fetchJson, startDownload, randomUUID = () => 'temp-id' } = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-pkg-'));
     const dirs = {
         builtin: path.join(root, 'resources/packages'),
@@ -42,7 +42,7 @@ function createHarness({ runtime = {}, fetchJson, startDownload } = {}) {
             downloads.push({ urls, destinationPath, onProgress, headers });
             return { promise: Promise.resolve(), cancel: () => true };
         }),
-        randomUUID: () => 'temp-id',
+        randomUUID,
         createHash,
         toFileUrl: file => pathToFileURL(file).href,
         getHostRuntime: () => runtime,
@@ -262,6 +262,104 @@ describe('libs/pkg download', () => {
         await expect(harness.lib.download({ url: 'https://x/a.asax', name: 'demo', env: 'prod' })).rejects.toBe(failure);
         expect(listUpdate(harness.dirs.update)).toEqual([]);
         expect(fs.readdirSync(path.join(harness.dirs.update, '.downloading'))).toEqual([]);
+    });
+
+    it('已经取消的 signal 不发请求、不创建下载目录', async () => {
+        const startDownload = vi.fn();
+        harness = createHarness({ startDownload });
+        const controller = new AbortController();
+        controller.abort();
+        await expect(harness.lib.download({
+            url: 'https://x/a.asax', name: 'demo', env: 'prod', signal: controller.signal,
+        })).rejects.toMatchObject({ code: 'DOWNLOAD_CANCELLED' });
+        expect(startDownload).not.toHaveBeenCalled();
+        expect(fs.existsSync(harness.dirs.update)).toBe(false);
+    });
+
+    it('传输中取消会中止任务，等任务结束后删除临时文件，不记失败日志', async () => {
+        let rejectDownload;
+        const cancel = vi.fn();
+        harness = createHarness({
+            startDownload: ({ destinationPath }) => {
+                fse.outputFileSync(destinationPath, 'partial');
+                return {
+                    promise: new Promise((resolve, reject) => { rejectDownload = reject; }),
+                    cancel,
+                };
+            },
+        });
+        const controller = new AbortController();
+        const pending = harness.lib.download({
+            url: 'https://x/a.asax', name: 'demo', env: 'prod', signal: controller.signal,
+        });
+        const rejected = expect(pending).rejects.toMatchObject({ code: 'DOWNLOAD_CANCELLED' });
+        controller.abort();
+        expect(cancel).toHaveBeenCalledTimes(1);
+        // 模拟底层等待请求和文件流关闭，pkg.download 不应提前结束。
+        expect(fs.readdirSync(path.join(harness.dirs.update, '.downloading'))).toEqual(['temp-id']);
+        rejectDownload(Object.assign(new Error('cancelled'), { code: 'DOWNLOAD_CANCELLED' }));
+        await rejected;
+        expect(fs.readdirSync(path.join(harness.dirs.update, '.downloading'))).toEqual([]);
+        expect(listUpdate(harness.dirs.update)).toEqual([]);
+        expect(harness.logger.error).not.toHaveBeenCalled();
+    });
+
+    it('传输已结束但尚未晋升为正式包时取消，仍清理临时文件', async () => {
+        harness = createHarness({ startDownload: downloader(descriptorOf('demo', '1.2.0')) });
+        const controller = new AbortController();
+        const pending = harness.lib.download({
+            url: 'https://x/a.asax', name: 'demo', env: 'prod', signal: controller.signal,
+        });
+        controller.abort();
+        await expect(pending).rejects.toMatchObject({ code: 'DOWNLOAD_CANCELLED' });
+        expect(listUpdate(harness.dirs.update)).toEqual([]);
+        expect(fs.readdirSync(path.join(harness.dirs.update, '.downloading'))).toEqual([]);
+    });
+
+    it('取消只影响使用该 signal 的下载，另一个并行下载可以正常完成', async () => {
+        const tasks = [];
+        harness = createHarness({
+            randomUUID: () => `task-${tasks.length}`,
+            startDownload: ({ destinationPath }) => {
+                fse.outputFileSync(destinationPath, JSON.stringify(descriptorOf('demo', '1.2.0')));
+                let resolveDownload;
+                let rejectDownload;
+                const promise = new Promise((resolve, reject) => { resolveDownload = resolve; rejectDownload = reject; });
+                const cancel = vi.fn(() => rejectDownload(Object.assign(new Error('cancelled'), { code: 'DOWNLOAD_CANCELLED' })));
+                tasks.push({ resolve: resolveDownload, cancel });
+                return { promise, cancel };
+            },
+        });
+        const controller = new AbortController();
+        const first = harness.lib.download({ url: 'https://x/a.asax', name: 'demo', env: 'prod', signal: controller.signal });
+        const second = harness.lib.download({ url: 'https://x/b.asax', name: 'demo', env: 'prod' });
+        const rejected = expect(first).rejects.toMatchObject({ code: 'DOWNLOAD_CANCELLED' });
+        controller.abort();
+        tasks[1].resolve();
+        await rejected;
+        await expect(second).resolves.toMatchObject({ name: 'demo', version: '1.2.0' });
+        expect(tasks[0].cancel).toHaveBeenCalledTimes(1);
+        expect(tasks[1].cancel).not.toHaveBeenCalled();
+        expect(listUpdate(harness.dirs.update)).toEqual(['b.asar']);
+    });
+
+    it.each(['success', 'failure'])('任务 %s 后移除取消监听，后续 abort 不再取消旧任务', async result => {
+        const cancel = vi.fn();
+        harness = createHarness({
+            startDownload: option => ({
+                ...downloader(descriptorOf('demo', '1.2.0'))(option),
+                promise: result === 'success' ? Promise.resolve() : Promise.reject(new Error('failed')),
+                cancel,
+            }),
+        });
+        const controller = new AbortController();
+        const pending = harness.lib.download({
+            url: 'https://x/a.asax', name: 'demo', env: 'prod', signal: controller.signal,
+        });
+        if (result === 'success') await pending;
+        else await expect(pending).rejects.toThrow('failed');
+        controller.abort();
+        expect(cancel).not.toHaveBeenCalled();
     });
 
     it('给了 integrity 时校验，不符时不落盘', async () => {

@@ -398,9 +398,10 @@ function createPkgLib(deps) {
      * @param {string} [option.integrity] `sha256-<hex>` 或 64 位 hex；给了才校验
      * @param {Object} [option.headers] 默认带 `Cache-Control: no-cache`
      * @param {(p: { transferred: number, total?: number, percent?: number }) => void} [option.onProgress]
+     * @param {AbortSignal} [option.signal] 取消本次下载；临时文件清理后以 DOWNLOAD_CANCELLED 拒绝
      * @returns {Promise<Object>} 包信息
      */
-    async function download({ url, name, env, version, integrity, headers, onProgress } = {}) {
+    async function download({ url, name, env, version, integrity, headers, onProgress, signal } = {}) {
         if (typeof url !== 'string' || !url) throw new TypeError('pkg.download url 不能为空');
         if (typeof name !== 'string' || !name) throw new TypeError('pkg.download name 不能为空');
         if (typeof env !== 'string' || !env) throw new TypeError('pkg.download env 不能为空');
@@ -415,6 +416,13 @@ function createPkgLib(deps) {
             throw new Error(`pkg.download 只接受 .asax / .asar 包：${sourceName}`);
         }
 
+        const throwIfCancelled = () => {
+            if (signal?.aborted) {
+                throw Object.assign(new Error('Package download cancelled'), { code: 'DOWNLOAD_CANCELLED' });
+            }
+        };
+        throwIfCancelled();
+
         const dir = getUpdateDir();
         fse.ensureDirSync(dir);
         if (!downloadingCleaned) cleanDownloading(dir);
@@ -425,15 +433,21 @@ function createPkgLib(deps) {
         const tempPath = path.join(stagingDir, randomUUID());
         const finalPath = path.join(dir, sourceName.replace(ASAX_RE, '.asar'));
 
+        let task;
+        const cancel = () => task.cancel();
         try {
             // 包要求的是精确版本内容，同一地址覆盖发布后必须能取到新包
-            const task = startDownload({
+            task = startDownload({
                 urls: [url],
                 destinationPath: tempPath,
                 onProgress,
                 headers: { 'Cache-Control': 'no-cache', ...headers },
             });
+            signal?.addEventListener('abort', cancel, { once: true });
+            if (signal?.aborted) cancel();
             await task.promise;
+            // 传输刚结束、包尚未校验与落盘时取消，也不能把本次下载晋升为正式包。
+            throwIfCancelled();
             verifyIntegrity(tempPath, integrity);
 
             const descriptor = readPkgDescriptor(tempPath);
@@ -451,8 +465,11 @@ function createPkgLib(deps) {
             return readFile(finalPath, PKG_SOURCE.SEMVER, descriptor);
         } catch (err) {
             try { fse.removeSync(tempPath); } catch { /* best effort */ }
-            logger.error(err);
+            if (err.code === 'DOWNLOAD_CANCELLED') logger.info(`${PREFIX} ${name}：下载已取消`);
+            else logger.error(err);
             throw err;
+        } finally {
+            signal?.removeEventListener('abort', cancel);
         }
     }
 

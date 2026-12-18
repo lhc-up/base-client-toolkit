@@ -49,10 +49,10 @@ describe('cleanup', () => {
         ).not.toThrow();
     });
 
-    it('after cleanup, broadcast on cleared namespace throws not-registered', () => {
+    it('after cleanup, late broadcasts do not interrupt the caller', () => {
         Notice.init({ userSchemas: [{ namespace: 'foo', events: ['a'] }] });
         Notice.cleanup();
-        expect(() => Notice.broadcast('foo.a', {})).toThrow(/not registered/);
+        expect(() => Notice.broadcast('foo.a', {})).not.toThrow();
     });
 
     it('cleanup is idempotent (callable without prior init)', () => {
