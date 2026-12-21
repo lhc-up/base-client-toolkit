@@ -172,6 +172,9 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 
 ### 8.0 2026-12-21
 
+- 本轮集中发布完成：toolkit 0.1.3 已发布至官方 npm，npmmirror 同步，shasum c6a296f1c2efa7df1da91548825fe107644bbc14；两业务正式依赖 ^0.1.3、实际安装 0.1.3、官方 lock integrity 及 61 个发布文件核对一致，frame 保持 0.1.2。R1/R5/R7 正式模块的退出码、日志释放与资源停止/解压超时验证通过；toolkit 全量 723、问卷 76+58、整合 28 用例及三仓 lint 通过，两业务 Windows x64 pack --dir 和编译宿主/preload/页面/IPC/启动交接通过。8 个真实退出进程使用安装器/日志替身；资源慢输入/写入为测试注入，启动探针阻断外部 HTTP，未做线上后台或真实安装验收。整体由 19/42 更新到 22/42，中低由 0/8 到 3/8，其他优先级不变；下一条第 35 条 R13。下方较早的待发布记录保留为历史。本轮材料 C:\Users\haoluo2\AppData\Local\Temp\base-client-release-0.1.3-1797840733205，隔离编译产物 E:/Temp/base-client-0.1.3-verify-1797841744708；细节以 D:/Desktop/npm/develop-diff-2026-12-01.md 为准。
+
+
 - R5 日志导出清理：用户确认保留直接 zip 压缩，不恢复额外 gzip；新增 logger.releaseLog(url)，只 unlink 本进程登记的导出文件，未知 URL/重复释放无操作，文件已不存在正常处理，其他 I/O 错误保留失败信号。问卷在完整读取 Blob 后的 finally 释放本次 zip/错误文本，读取失败也清理；释放或诊断失败不影响 Blob 或异常反馈流程。导出文件名加唯一标识，防止迟到清理误删同毫秒的新文件，既有下次导出前清空行为保留。toolkit 全量 80 文件/719、问卷 73 Jest + 58 node:test（含新增 11 项）、双方 lint 通过；真实 Electron 22 + Service/preload/resource 协议验证读取后磁盘无副本、Blob 仍可重读、404/fetch/body 失败清理、清理失败在调用点消费及拒绝任意路径释放，无未捕获异常或未处理拒绝。首次针对性用例因测试调用 extractZip 参数写错失败、改用 input/destinationDir 后通过；首次 Electron 探针因 executeJavaScript 返回函数不可克隆失败，修正测试为 void 赋值后通过，均非产品故障。未发布、未提交、未改正式依赖或 node_modules；当前正式 toolkit 0.1.2 无 releaseLog，待两个实际宿主集中接入后再计完成。整体仍 19/42，下一条第 33 条 R6。
 
 - 发布后继续逐条讨论：R3 接受缺失返回 undefined、点路径语义，Z6 确认关闭整个客户端与 exitPkg 返回首页的职责，均不改、不计修复。R9 确认真实场景为同一客户端只用一个环境，保留按客户端名称隔离；按 name/env/version 生成下载文件稳定 hash 的方案已讨论但未实施，保留待办。

@@ -44,7 +44,7 @@ toolkit 为此提供：
 | 加载包：`require(<包>/main/pkg.js)` → `host.mount` → 窗口加载 `<包>/renderer/` 下的页面 | 业务决定 | `createHost` |
 | `window-all-closed` 退出、退出前日志 flush | 退出时 | `main/libs/logger` 的 `shutdown` |
 
-退出码约定（2026-12-21）：普通关闭、重启、成功交出安装程序均为正常退出，返回 0；明确的启动失败或安装交接失败返回 1。`update.quitApp(exitCode = 0)` 仍先等待日志写完，再退出；安装交接失败路径显式传 1。本次更新模块改动尚未发布，已发布的 0.1.2 仍在成功交出安装后返回 1。
+退出码约定（2026-12-21）：普通关闭、重启、成功交出安装程序均为正常退出，返回 0；明确的启动失败或安装交接失败返回 1。`update.quitApp(exitCode = 0)` 仍先等待日志写完，再退出；安装交接失败路径显式传 1。该改动已随 0.1.3 发布并由问卷、整合两业务正式接入；此前 0.1.2 成功交出安装后返回 1。
 
 宿主自己的页面（如启动/升级页）可以直接从内置包中加载：内置包随安装包安装、不被更新包替换，其中的页面随宿主版本发布。
 
@@ -259,7 +259,7 @@ Electron 22 实测结论（Windows）：
 - 新增 exports：`./host`、`./runtime`、`./build`、`./main/libs/protocol`。
 - update 能力：下载接受 `.asax` / `.asar` 地址、统一落盘为 `.asar`；新增按 `{ name, version, env }` 查找与内置目录支持。
 - 新增通用能力 `main/capability/env`、`main/capability/logger`（由问卷宿主沉淀），宿主直接注册。
-- R5（2026-12-21，源码已验证、待集中发布）：`logger.getLog()` 继续返回导出 zip 或错误文本的 `resource://` 地址；渲染层在完整读取 Blob 后（读取失败也执行 finally）调用新增的 `logger.releaseLog(url)` 删除磁盘副本，不等上传完成。该接口只释放本进程登记过的导出 URL，未知或重复释放返回 false，文件已不存在按释放成功处理，其他 I/O 错误继续 reject、由业务调用点兜底，不能影响已有 Blob。普通 `.log` 直接 zip 压缩、已有 `.gz` 原样加入，原始日志保留；下一次导出前清空导出目录的既有行为保留。新接口不在已发布 0.1.2 内，独立问卷和承载问卷的整合宿主都需集中更新正式依赖后才生效。
+- R5（2026-12-21，0.1.3 已发布并由两实际宿主正式接入）：`logger.getLog()` 继续返回导出 zip 或错误文本的 `resource://` 地址；渲染层在完整读取 Blob 后（读取失败也执行 finally）调用新增的 `logger.releaseLog(url)` 删除磁盘副本，不等上传完成。该接口只释放本进程登记过的导出 URL，未知或重复释放返回 false，文件已不存在按释放成功处理，其他 I/O 错误继续 reject、由业务调用点兜底，不能影响已有 Blob。普通 `.log` 直接 zip 压缩、已有 `.gz` 原样加入，原始日志保留；下一次导出前清空导出目录的既有行为保留。正式模块的 Electron/Service/preload/协议链路回归已通过。
 - `Service.init` / `Notice.init` 行为不变，存量项目不改也能用。
 - 架构文档 §2.1「require 有限副作用」不变：`exposeHostRuntime` 是显式调用，不在 require 时执行。
 - 准入口径已更新为「领域内通用」（`capability-governance.md` §1）。
