@@ -27,6 +27,8 @@ const { BaseWindow } = require('@base-client/toolkit/main');
 
 子路径的完整列表见 `package.json` 的 `exports`。
 
+Session 请求策略可通过 `@base-client/toolkit/main/libs/requestPolicy` 显式安装；宿主传入 Session 与服务地址，启动/主窗口阶段固定沿用旧版请求行为。同一 Session 复用监听与内存 cookie 罐，详见 [请求策略](docs/design/request-policy.md)。
+
 ## 环境要求 —— 两个不同的 Node 版本，别混
 
 | | 数字 | 由谁决定 | 载体 |
@@ -106,6 +108,7 @@ const sm4 = require('@base-client/toolkit/main/libs/sm4');
 | `scope` | 目录 | 受控 scope 规则：`/` 字符串或段数组规范化、逃逸拒绝、纯 fileName 校验 |
 | `logger` | 文件 | log4js 封装，六级方法 + `print` + `shutdown`。顶层即 `configure`、无 init；轮转默认 500K × 10，要改参数须在 require 它之前调 `main/libs/loggerConfig` 的 `setLoggerConfig`。**契约：六级方法与 `shutdown` 永不抛**，失败走 `console.error` 次级通道自报并丢弃该条 —— 写日志不得影响主流程，调用方（尤其经 Service 跨进程的渲染层）可放心 fire-and-forget。要覆盖日志目录须在 require 本模块**之前**调 `setPathConfig({ log })` |
 | `store` | 文件 | **持久存储，两类分开用**（详见下方小节） |
+| `clearSession` | 文件 | `await clearSession(session)`：清理传入 Session 的浏览器存储及 HTTP 缓存；宿主在 ready 后、首个窗口前显式调用一次。单项失败记 warn、等待其他项后继续，不删除主进程持久文件。见 [会话清理](docs/design/session-cleanup.md) |
 | `os` | 文件 | 平台判断与 Linux 系统信息（见下方「系统信息（os）」） |
 | `shortcut` | 文件 | 全局热键（见下方「热键配置（shortcut）」） |
 | `singleInstance` | 文件 | 单实例锁，返回是否拿到锁（见下方「单实例（singleInstance）」） |
@@ -215,7 +218,7 @@ let p = await pkg.get(name, { env, version });        // 按来源取包；semve
 if (!p) {
     p = await pkg.download({ url, name, env, version, onProgress });
 }
-pkg.removeOtherVersions(p);                             // 加载前删除下载目录中的其他版本
+pkg.removeOtherVersions(p);                             // 加载前删除下载目录中同名、同环境的其他版本
 require(p.main);                                        // 主进程入口
 win.loadURL(p.renderer);                                // 主页面；启动页为 p.update
 ```

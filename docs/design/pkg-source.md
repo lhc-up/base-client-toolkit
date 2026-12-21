@@ -80,6 +80,7 @@ devPkgSources: {
 
 ### 4.3 配置：`BC_DEV_PKG_SOURCES`
 
+- devServer 描述文件通过 Electron `net.request` 和 `session.defaultSession` 读取，与窗口、下载使用 Chromium 网络栈；保留 5 秒等待/读取停顿超时、仅 HTTP 200 才解析 JSON、重定向按非 200 报错的约定。请求/响应/解析错误向调用方拒绝；toolkit 不修改 Session 证书验证规则。
 - **只在本地调试（`isHostDev = true`）时生效**；打包运行时读取它的代码在构建期被整段删除，值也不会进入产物。
 - 写在宿主项目的 `.env` 中，默认空值；宿主静态读取后用 `pkg.parseDevSources` 解析，经宿主运行时提供（字段 `devPkgSources`）。
 - 值为 JSON，键为包名（自身的包用自己 `package.json` 的 `name`），值为来源。
@@ -149,7 +150,7 @@ BC_DEV_PKG_SOURCES=
 |---|---|
 | `get(name, { env, version?, source? })` | 按来源取包（§4）。异步：`devServer` 需要读 dev server 上的描述文件。`source` 一般不传，宿主需要明确指定来源时才传（如 §5.4 的回落） |
 | `download({ url, name, env, version?, integrity?, headers?, onProgress?, signal? })` | 下载到下载目录：先写不带后缀的临时文件，校验后改名为 `.asar`；名称、环境、版本与预期不符时删除文件并抛错。可通过 AbortSignal 取消本次下载，中止请求并清理临时文件后以 DOWNLOAD_CANCELLED 拒绝，不影响其他下载 |
-| `removeOtherVersions(pkg)` | 删除下载目录中该包的其他版本；非 `semver` 的包不处理。须在加载该包之前调用（Windows 下被读过的包删不掉） |
+| `removeOtherVersions(pkg)` | 删除下载目录中同名、同环境的其他版本，保留选中版本、其他环境、其他包与内置目录；非 `semver` 来源或缺少 `env` 的包不处理。须在加载该包之前调用（Windows 下被读过的包删不掉）；逐文件删除失败只记日志，宿主也应容错目录读取失败，不阻断启动 |
 | `parseDevSources(raw)` | 解析 `BC_DEV_PKG_SOURCES`（§4.3） |
 
 ### 5.4 启动页口径

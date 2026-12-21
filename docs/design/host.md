@@ -37,7 +37,9 @@ toolkit 为此提供：
 | 单实例 | ready 前 | `main/libs/singleInstance` |
 | 声明特权 scheme | ready 前，整个进程一次 | `main/libs/protocol` 的 `declareSchemes` |
 | 创建宿主、注册通用能力（含 `update`） | ready 后 | `createHost`、`main/capability/update` |
-| 证书策略、启动时清理残留 cookie、preload 加载失败日志 | ready 后、首个窗口前 | 业务实现（toolkit 不修改全局证书策略） |
+| 证书策略、preload 加载失败日志 | ready 后、首个窗口前 | 业务实现（toolkit 不修改全局证书策略） |
+| 启动时清理浏览器会话数据与 HTTP 缓存（显式启用） | ready 后、首个窗口前 await，一次进程启动调用一次 | `main/libs/clearSession`，宿主传入 Session；主进程持久文件不清，见 [会话清理](session-cleanup.md) |
+| 旧版请求头与内存 cookie 策略（显式启用） | ready 后、首个窗口前安装；主窗口请求前切换阶段 | `main/libs/requestPolicy`，宿主传入 Session 与服务地址，见 [请求策略](request-policy.md) |
 | 创建窗口 | — | preload 使用 toolkit preload |
 | 加载包：`require(<包>/main/pkg.js)` → `host.mount` → 窗口加载 `<包>/renderer/` 下的页面 | 业务决定 | `createHost` |
 | `window-all-closed` 退出、退出前日志 flush | 退出时 | `main/libs/logger` 的 `shutdown` |

@@ -8,7 +8,7 @@ const { createHash, randomUUID } = require('crypto');
 const { pathToFileURL } = require('url');
 const fse = require('fs-extra');
 const semver = require('semver');
-const { app } = require('electron');
+const { app, net, session } = require('electron');
 
 const logger = require('../logger');
 const { createDownload } = require('../download');
@@ -28,27 +28,59 @@ const FETCH_TIMEOUT_MS = 5000;
  * @returns {Promise<Object>}
  */
 function fetchJson(url) {
-    const client = url.startsWith('https:') ? require('https') : require('http');
     return new Promise((resolve, reject) => {
-        const req = client.get(url, { timeout: FETCH_TIMEOUT_MS }, res => {
+        const req = net.request({ url, method: 'GET', session: session.defaultSession, redirect: 'manual' });
+        let timer;
+        let settled = false;
+        const finish = (error, value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (error) reject(error);
+            else resolve(value);
+        };
+        const armTimeout = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                finish(new Error(`超时（${FETCH_TIMEOUT_MS}ms）`));
+                req.abort();
+            }, FETCH_TIMEOUT_MS);
+        };
+        req.on('response', res => {
+            res.on('error', err => finish(err));
             if (res.statusCode !== 200) {
+                finish(new Error(`HTTP ${res.statusCode}`));
                 res.resume();
-                reject(new Error(`HTTP ${res.statusCode}`));
                 return;
             }
+            if (settled) { res.resume(); return; }
+            armTimeout();
             const chunks = [];
-            res.on('data', chunk => chunks.push(chunk));
+            res.on('data', chunk => {
+                if (settled) return;
+                chunks.push(chunk);
+                armTimeout();
+            });
             res.on('end', () => {
                 try {
-                    resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+                    finish(null, JSON.parse(Buffer.concat(chunks).toString('utf8')));
                 } catch (err) {
-                    reject(err);
+                    finish(err);
                 }
             });
-            res.on('error', reject);
         });
-        req.on('timeout', () => req.destroy(new Error(`超时（${FETCH_TIMEOUT_MS}ms）`)));
-        req.on('error', reject);
+        // 保留原 Node 请求不跟随重定向、非 200 即失败的约定。
+        req.on('redirect', status => {
+            finish(new Error(`HTTP ${status}`));
+            req.abort();
+        });
+        req.on('error', err => finish(err));
+        armTimeout();
+        try {
+            req.end();
+        } catch (err) {
+            finish(err);
+        }
     });
 }
 

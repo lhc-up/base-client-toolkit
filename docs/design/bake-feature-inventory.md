@@ -75,7 +75,7 @@ bake 里的每个功能，现在在 frame、toolkit 或两个项目的接入层�
 | 主窗口、启动页窗口、启动页交接主窗口 | 有着落 | tk `BaseWindow`；两个项目 `src/main/win/*`、`capability/update` 的 `launch` |
 | 拦截任务栏关闭 | 有着落（各项目自定） | 整合 `win/main.js:67`；问卷靠作答页 beforeunload |
 | 主窗口页面地址（dev server / 打包） | 有着落 | tk `libs/pkg`（`docs/design/pkg-source.md` §4） |
-| cookie 共享与 Origin / Referer 改写 | 有着落 | 整合 `src/main/libs/cookie.js`；问卷只改写 Referer |
+| cookie 共享与 Origin / Referer 改写 | 有着落 | 新增 toolkit `main/libs/requestPolicy`（Session + 作用地址，两阶段固定沿用旧版）；问卷接入源码与回归完成，待集中发布并更新正式依赖；整合仍用业务侧 cookie.js，R10 另议 |
 | 每次启动随机 partition | 有意去掉 | 两个项目用 defaultSession；问卷启动时清残留 cookie |
 | 渲染层直接用 Node（nodeIntegration、remote） | 有意去掉 | tk `architecture.md` §1、§2.2；两个项目 `contextIsolation: true` |
 | DevTools 热键 | 有着落 | tk `src/main/libs/shortcut.js`；问卷未接，见 S6 |

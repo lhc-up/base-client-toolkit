@@ -413,23 +413,31 @@ describe('libs/pkg download', () => {
 describe('libs/pkg removeOtherVersions', () => {
     beforeEach(() => { harness = createHarness(); });
 
-    it('删除下载目录中同名的其他版本，保留该版本、其他包与内置目录', async () => {
+    it('删除下载目录中同名同环境的其他版本，保留该版本、其他环境、其他包与内置目录', async () => {
         const { dirs, lib, write } = harness;
         write(dirs.builtin, 'demo-prod-v1.0.0.asar', descriptorOf('demo', '1.0.0'));
         write(dirs.update, 'demo-prod-v1.1.0.asar', descriptorOf('demo', '1.1.0'));
         write(dirs.update, 'demo-prod-v1.2.0.asar', descriptorOf('demo', '1.2.0'));
         write(dirs.update, 'other-prod-v1.0.0.asar', descriptorOf('other', '1.0.0'));
+        write(dirs.update, 'demo-test-v1.1.0.asar', descriptorOf('demo', '1.1.0', { env: 'test' }));
 
         const pkg = await lib.get('demo', { env: 'prod', version: '1.2.0' });
         expect(lib.removeOtherVersions(pkg)).toEqual({ removed: 1 });
-        expect(fs.readdirSync(dirs.update).sort()).toEqual(['demo-prod-v1.2.0.asar', 'other-prod-v1.0.0.asar']);
+        expect(fs.readdirSync(dirs.update).sort()).toEqual(['demo-prod-v1.2.0.asar', 'demo-test-v1.1.0.asar', 'other-prod-v1.0.0.asar']);
         expect(fs.readdirSync(dirs.builtin)).toEqual(['demo-prod-v1.0.0.asar']);
     });
 
-    it('非 semver 来源不处理', () => {
+    it.each([PKG_SOURCE.DEV_SERVER, PKG_SOURCE.FILE])('非 semver 来源 %s 不处理', source => {
         const { dirs, lib, write } = harness;
         write(dirs.update, 'demo-prod-v1.1.0.asar', descriptorOf('demo', '1.1.0'));
-        expect(lib.removeOtherVersions({ name: 'demo', version: '1.0.0', source: PKG_SOURCE.DEV_SERVER })).toEqual({ removed: 0 });
+        expect(lib.removeOtherVersions({ name: 'demo', env: 'prod', version: '1.0.0', source })).toEqual({ removed: 0 });
+        expect(fs.readdirSync(dirs.update)).toEqual(['demo-prod-v1.1.0.asar']);
+    });
+
+    it('缺少环境时不把它当成所有环境，不删除文件', () => {
+        const { dirs, lib, write } = harness;
+        write(dirs.update, 'demo-prod-v1.1.0.asar', descriptorOf('demo', '1.1.0'));
+        expect(lib.removeOtherVersions({ name: 'demo', version: '1.2.0', source: PKG_SOURCE.SEMVER })).toEqual({ removed: 0 });
         expect(fs.readdirSync(dirs.update)).toEqual(['demo-prod-v1.1.0.asar']);
     });
 });

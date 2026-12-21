@@ -19,8 +19,8 @@ function createElectronNetTransport() {
     return {
         request(url, { signal, timeoutMs = 180000, headers } = {}) {
             return new Promise((resolve, reject) => {
-                const { net } = require('electron');
-                const request = net.request({ url, method: 'GET', headers });
+                const { net, session } = require('electron');
+                const request = net.request({ url, method: 'GET', headers, session: session.defaultSession });
                 let settled = false;
                 const timeout = setTimeout(() => {
                     request.abort();

@@ -474,19 +474,19 @@ function createPkgLib(deps) {
     }
 
     /**
-     * 删除下载目录中该包的其他版本（同名、版本不同）。内置目录随安装包，不在清理范围内。
-     * 非 semver 来源的包不处理。
+     * 删除下载目录中该包的其他版本（同名、同环境、版本不同）。内置目录随安装包，不在清理范围内。
+     * 非 semver 来源或未提供环境的包不处理。
      *
      * 必须在加载该包之前调用：本进程中被 Electron 读过的包在 Windows 下无法删除。
      *
-     * @param {{ name: string, version: string, source: string }} pkg
+     * @param {{ name: string, env: string, version: string, source: string }} pkg
      * @returns {{ removed: number }}
      */
     function removeOtherVersions(pkg) {
-        if (!pkg || pkg.source !== PKG_SOURCE.SEMVER) return { removed: 0 };
+        if (!pkg || pkg.source !== PKG_SOURCE.SEMVER || typeof pkg.env !== 'string' || !pkg.env) return { removed: 0 };
         let removed = 0;
         for (const { descriptor, filePath } of listUpdateDir()) {
-            if (descriptor.name !== pkg.name || descriptor.version === pkg.version) continue;
+            if (descriptor.name !== pkg.name || descriptor.env !== pkg.env || descriptor.version === pkg.version) continue;
             try {
                 removeAsarFile(filePath);
                 removed += 1;

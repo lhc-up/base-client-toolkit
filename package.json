@@ -32,6 +32,7 @@
         "lint": "eslint .",
         "test": "vitest run",
         "test:watch": "vitest",
+        "test:electron:clear-session": "node tests/electron/clear-session.cjs",
         "gen:host-modules": "node scripts/hostModules.js",
         "prepublishOnly": "npm run lint && npm test"
     },
@@ -72,6 +73,7 @@
     "dependencies": {
         "@base-client/deb-installer": "^0.1.0",
         "archiver": "^6.0.2",
+        "cookie": "0.3.1",
         "fs-extra": "^11.3.6",
         "lodash.merge": "^4.6.2",
         "unzipper": "^0.12.5"
