@@ -121,22 +121,22 @@ function createUpdateCapability(deps) {
     }
 
     /**
-     * 退出应用：先等日志 appender 全部写完，再 `app.exit(1)`。
+     * 退出应用：先等日志 appender 全部写完，再退出；正常退出码为 0，明确失败时传 1。
      *
      * 不能盲等固定时长，也不能丢掉 `shutdown()` 的 Promise —— 大版本安装是最需要日志
      * 排查的路径，`app.exit` 又会跳过 `will-quit`（见 libs/logger 文件头的实测对照表）。
      * `logger.shutdown` 契约永不抛，这里不需要额外的错误分支。
      */
-    async function quitApp() {
+    async function quitApp(exitCode = 0) {
         await logger.shutdown();
-        app.exit(1);
+        app.exit(exitCode);
     }
 
     async function openInstaller(filePath) {
         const message = await shell.openPath(filePath);
         if (message) {
             dialog.showErrorBox('错误提示', '启动安装程序失败，请手动下载安装最新版本！');
-            await quitApp();
+            await quitApp(1);
             return { started: false, reason: 'open-failed', message };
         }
         await quitApp();
@@ -163,7 +163,7 @@ function createUpdateCapability(deps) {
         if (!result.started) {
             logger.error('[升级] 未能交出安装', result);
             dialog.showErrorBox('错误提示', '自动更新失败，请下载最新的安装包手动安装！');
-            await quitApp();
+            await quitApp(1);
             return { started: false, reason: result.reason, detail: result.detail };
         }
         logger.info('[升级] 已交出安装', result);

@@ -172,6 +172,11 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 
 ### 8.0 2026-12-21
 
+- R5 日志导出清理：用户确认保留直接 zip 压缩，不恢复额外 gzip；新增 logger.releaseLog(url)，只 unlink 本进程登记的导出文件，未知 URL/重复释放无操作，文件已不存在正常处理，其他 I/O 错误保留失败信号。问卷在完整读取 Blob 后的 finally 释放本次 zip/错误文本，读取失败也清理；释放或诊断失败不影响 Blob 或异常反馈流程。导出文件名加唯一标识，防止迟到清理误删同毫秒的新文件，既有下次导出前清空行为保留。toolkit 全量 80 文件/719、问卷 73 Jest + 58 node:test（含新增 11 项）、双方 lint 通过；真实 Electron 22 + Service/preload/resource 协议验证读取后磁盘无副本、Blob 仍可重读、404/fetch/body 失败清理、清理失败在调用点消费及拒绝任意路径释放，无未捕获异常或未处理拒绝。首次针对性用例因测试调用 extractZip 参数写错失败、改用 input/destinationDir 后通过；首次 Electron 探针因 executeJavaScript 返回函数不可克隆失败，修正测试为 void 赋值后通过，均非产品故障。未发布、未提交、未改正式依赖或 node_modules；当前正式 toolkit 0.1.2 无 releaseLog，待两个实际宿主集中接入后再计完成。整体仍 19/42，下一条第 33 条 R6。
+
+- 发布后继续逐条讨论：R3 接受缺失返回 undefined、点路径语义，Z6 确认关闭整个客户端与 exitPkg 返回首页的职责，均不改、不计修复。R9 确认真实场景为同一客户端只用一个环境，保留按客户端名称隔离；按 name/env/version 生成下载文件稳定 hash 的方案已讨论但未实施，保留待办。
+- R1 用户明确要求正常退出统一 0、失败保留 1：整合普通关闭与全部窗口关闭改为 0，保持日志 flush 与延时确认；问卷普通退出原本为 0，不改运行代码。toolkit update.quitApp 默认 0，Windows/macOS 成功打开安装器与 Linux 成功交出安装后为 0，打开安装器失败/无法交出安装显式 1；启动包缺失和启动页失败仍为 1。toolkit 全量 80 文件/714、整合默认 npm test 28（新增 6 项）、问卷关闭回归 6 项及 toolkit/整合 lint 通过。首次 Vitest 仅设 maxWorkers 与默认最小值冲突，未执行测试；加 minWorkers=1/maxWorkers=2 后首次全量仅暂存安装成功的旧退出码断言失败，修正为 0 后全 714 通过，不改默认测试命令。
+- R1 真实 Electron 22：问卷/整合普通退出及全部窗口关闭、toolkit 源码 Windows/Linux 成功与失败出口共 8 个隔离进程通过，均确认退出前异步日志写入完成；第 9 个正式依赖对照确认已安装 toolkit 0.1.2 的成功交接仍退出 1。日志、安装器调用为替身，未运行真实安装器或完整业务界面。材料 `C:/Users/haoluo2/AppData/Local/Temp/bc-r1-verify-wq20bl`；源码尚未发布，两个业务依赖/锁文件/node_modules 未改，R1 待集中发布并正式接入后才计全部完成，整体仍 19/42；下一条第 29 条 P6。本轮未提交、未推送，frame 未修改。
 - 用户要求集中发布验证：toolkit/frame 均已公开发布 0.1.2，官方及 npmmirror 的 latest 均为 0.1.2；发布前检查完整测试、lint 与打包文件清单，发布同一 tgz 并核对官方 shasum。两业务正式依赖/锁文件/实际安装均已更新为 toolkit/frame ^0.1.2 / 0.1.2，resolved 为官方 registry。用户随后要求提交，四仓本轮仅本地归档、未推送，提交汇总见 `D:/Desktop/npm/develop-diff-2026-12-01.md`。
 - 全量验证：toolkit 80 文件/714、frame 59 套件/410、问卷默认 npm test 73+47=120、整合默认 npm test 22 通过，四仓 lint 通过。Windows 默认并发初次 spawn UNKNOWN，降低并发后完整执行，未改默认命令。问卷关闭窗口单测原本重复初始化真实日志，临时目录删除后异步写入导致退出 1；本次该关闭状态测试改用 Logger 替身，日志自身行为测试保留，默认 npm test 已退出 0。整合旧默认隔离 runner 错误本次未复现，默认命令 22 项通过。
 - 正式 toolkit 的 Q7 实际宿主 Session/HTTP、R2 跨两个 Electron 进程的浏览器数据清理与主进程文件保留、Q10 实际 asar 与 Windows 占用、取消/重试/进度隔离/未注册 Notice、四路默认 TLS 验证/超时/具体页面错误感知与继续响应均通过。source override 未用于业务验收；R2 脚本仅显式定位已安装的正式模块。

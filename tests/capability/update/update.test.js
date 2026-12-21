@@ -83,7 +83,7 @@ describe('capability/update 退出', () => {
         expect(calls.some(c => c[0] === 'exit')).toBe(false);
         finishShutdown();
         await pending;
-        expect(calls).toContainEqual(['exit', 1]);
+        expect(calls).toContainEqual(['exit', 0]);
     });
 });
 
@@ -93,7 +93,7 @@ describe('capability/update platform contract', () => {
         const installer = platform === 'win32' ? nodePath.join(TEMP, 'setup.exe') : '/tmp/setup.pkg';
         await expect(update.installApp(installer)).resolves.toEqual({ started: true });
         expect(calls).toContainEqual(['openPath', installer]);
-        expect(calls).toContainEqual(['exit', 1]);
+        expect(calls).toContainEqual(['exit', 0]);
     });
 
     it('未知平台明确返回 unsupported，不静默成功或退出', async () => {
@@ -115,6 +115,7 @@ describe('capability/update platform contract', () => {
             message: 'access denied',
         });
         expect(calls.some(call => call[0] === 'dialog')).toBe(true);
+        expect(calls).toContainEqual(['exit', 1]);
     });
 
     it('rejects relative paths and installer extensions for another platform', async () => {
@@ -129,7 +130,7 @@ describe('capability/update platform contract', () => {
         const relaunch = { command: '/usr/bin/questionaire' };
         const result = await update.installApp('/tmp/installer-x.deb', { packageName: 'questionaire', version: '2.8.0', relaunch });
         expect(result).toEqual({ started: true, method: 'installer' });
-        expect(calls).toContainEqual(['exit', 1]);
+        expect(calls).toContainEqual(['exit', 0]);
     });
 
     it('Linux：installDeb 收到的参数', async () => {
@@ -201,7 +202,7 @@ describe('capability/update staged installer', () => {
 
         await expect(update.installStagedInstaller(staged)).resolves.toEqual({ started: true });
         expect(calls).toContainEqual(['openPath', stagedPath]);
-        expect(calls).toContainEqual(['exit', 1]);
+        expect(calls).toContainEqual(['exit', 0]);
     });
 
     it('rejects invalid installer inputs before copying', async () => {

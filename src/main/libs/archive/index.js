@@ -54,10 +54,17 @@ async function commitDirectory(stagingDir, destinationDir) {
     }
 }
 
-async function extractZip({ input, destinationDir, decrypt, signal } = {}) {
+/**
+ * 流式解压；flushTimeoutMs 可选，只限制 ZIP 解析完成后的文件写入等待，不限制输入/解密/解析总时长。
+ * 默认不设落盘超时，交互题由业务显式传入旧版的 3000ms。
+ */
+async function extractZip({ input, destinationDir, decrypt, signal, flushTimeoutMs } = {}) {
     if (!input || typeof input.pipe !== 'function') throw new TypeError('archive input must be a readable stream');
     if (typeof destinationDir !== 'string' || !path.isAbsolute(destinationDir)) {
         throw new TypeError('archive destinationDir must be absolute');
+    }
+    if (flushTimeoutMs !== undefined && (!Number.isInteger(flushTimeoutMs) || flushTimeoutMs <= 0)) {
+        throw new TypeError('archive flushTimeoutMs must be a positive integer');
     }
     if (signal && signal.aborted) {
         throw archiveError('ARCHIVE_CANCELLED', 'Archive extraction cancelled');
@@ -70,11 +77,13 @@ async function extractZip({ input, destinationDir, decrypt, signal } = {}) {
     const parser = source.pipe(Parse());
     // Extra error emissions (re-destroy after rejection, late entry errors) must not crash the process.
     parser.on('error', () => {});
+    const writesController = new AbortController();
     const onAbort = () => {
         const error = archiveError('ARCHIVE_CANCELLED', 'Archive extraction cancelled');
         input.destroy();
         if (decrypt && typeof decrypt.destroy === 'function') decrypt.destroy();
         parser.destroy(error);
+        writesController.abort();
     };
     if (signal) {
         if (signal.aborted) onAbort();
@@ -92,7 +101,7 @@ async function extractZip({ input, destinationDir, decrypt, signal } = {}) {
                 return;
             }
             await fsp.mkdir(path.dirname(targetPath), { recursive: true });
-            await pipeline(entry, fs.createWriteStream(targetPath, { flags: 'wx' }));
+            await pipeline(entry, fs.createWriteStream(targetPath, { flags: 'wx' }), { signal: writesController.signal });
         } catch (error) {
             entryFailure = entryFailure || error;
             try { entry.autodrain(); } catch {}
@@ -105,20 +114,35 @@ async function extractZip({ input, destinationDir, decrypt, signal } = {}) {
         jobs.push(job);
         job.catch(() => {});
     });
+    let flushTimer;
     try {
         await new Promise((resolve, reject) => {
             parser.once('finish', resolve);
             parser.once('error', reject);
         });
-        await Promise.all(jobs);
+        const flushed = Promise.all(jobs);
+        if (flushTimeoutMs === undefined) {
+            await flushed;
+        } else {
+            await Promise.race([flushed, new Promise((_, reject) => {
+                flushTimer = setTimeout(() => reject(archiveError(
+                    'ARCHIVE_FLUSH_TIMEOUT',
+                    `Archive files did not finish writing within ${flushTimeoutMs}ms`,
+                )), flushTimeoutMs);
+            })]);
+        }
         if (entryFailure) throw entryFailure;
         await commitDirectory(stagingDir, destinationDir);
         return { destinationDir };
     } catch (error) {
         parser.destroy(error);
+        writesController.abort();
+        // 先关闭仍在写入的文件句柄，再回收 staging，避免 Windows 占用或超时后继续写盘。
+        await Promise.allSettled(jobs);
         await fsp.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
         throw error;
     } finally {
+        clearTimeout(flushTimer);
         if (signal) signal.removeEventListener('abort', onAbort);
     }
 }
