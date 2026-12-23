@@ -251,6 +251,73 @@ describe('libs/pkg download', () => {
         expect(listUpdate(harness.dirs.update)).toEqual([]);
     });
 
+    it.each([
+        ['不同应用', descriptorOf('alpha', '1.2.0'), descriptorOf('beta', '1.2.0'),
+            ['alpha-prod-v1.2.0.asar', 'beta-prod-v1.2.0.asar']],
+        ['不同环境', descriptorOf('demo', '1.2.0'), descriptorOf('demo', '1.2.0', { env: 'test' }),
+            ['demo-prod-v1.2.0.asar', 'demo-test-v1.2.0.asar']],
+        ['不同版本', descriptorOf('demo', '1.2.0'), descriptorOf('demo', '1.2.1'),
+            ['demo-prod-v1.2.0.asar', 'demo-prod-v1.2.1.asar']],
+        ['作用域包名', descriptorOf('@eachina/demo', '1.2.0'), descriptorOf('demo', '1.2.0'),
+            ['%40eachina%2Fdemo-prod-v1.2.0.asar', 'demo-prod-v1.2.0.asar']],
+        ['字段中的连字符', descriptorOf('alpha-beta', '1.2.0'), descriptorOf('alpha', '1.2.0', { env: 'beta-prod' }),
+            ['alpha%2Dbeta-prod-v1.2.0.asar', 'alpha-beta%2Dprod-v1.2.0.asar']],
+        ['大小写不同的包名', descriptorOf('Demo', '1.2.0'), descriptorOf('demo', '1.2.0'),
+            ['%44emo-prod-v1.2.0.asar', 'demo-prod-v1.2.0.asar']],
+    ])('%s：下载地址同名时仍分别缓存，两个包都可选到', async (_label, first, second, files) => {
+        let incoming;
+        harness = createHarness({ startDownload: option => downloader(incoming)(option) });
+        for (const descriptor of [first, second]) {
+            incoming = descriptor;
+            // version 是可选参数；文件名必须使用实际校验后的描述版本，不能拼出 undefined。
+            await harness.lib.download({ url: 'https://x/release.asax', name: descriptor.name, env: descriptor.env });
+        }
+        expect(listUpdate(harness.dirs.update).sort()).toEqual([...files].sort());
+        for (const [index, descriptor] of [first, second].entries()) {
+            const pkg = await harness.lib.get(descriptor.name, { env: descriptor.env, version: descriptor.version });
+            expect(pkg).toMatchObject({ name: descriptor.name, env: descriptor.env, version: descriptor.version });
+            expect(pkg.main).toBe(path.join(harness.dirs.update, files[index], 'main/pkg.js'));
+            expect(JSON.parse(fs.readFileSync(path.join(harness.dirs.update, files[index]), 'utf8'))).toEqual(descriptor);
+        }
+    });
+
+    it('同一包身份换下载地址后仍替换同一个缓存文件', async () => {
+        let incoming = descriptorOf('demo', '1.2.0', { marker: 'first' });
+        harness = createHarness({ startDownload: option => downloader(incoming)(option) });
+        const identity = { name: 'demo', env: 'prod', version: '1.2.0' };
+        await harness.lib.download({ ...identity, url: 'https://x/first.asax' });
+        incoming = { ...incoming, marker: 'second' };
+        await harness.lib.download({ ...identity, url: 'https://y/second.asar' });
+        expect(listUpdate(harness.dirs.update)).toEqual(['demo-prod-v1.2.0.asar']);
+        const saved = path.join(harness.dirs.update, 'demo-prod-v1.2.0.asar');
+        expect(JSON.parse(fs.readFileSync(saved, 'utf8')).marker).toBe('second');
+    });
+
+    it.each(['name', 'env', 'version', 'main'])('描述 %s 不符时保留之前的好包', async field => {
+        const good = descriptorOf('demo', '1.2.0');
+        const wrong = { ...good, [field]: field === 'version' ? '9.0.0' : 'wrong' };
+        if (field === 'main') delete wrong.main;
+        harness = createHarness({ startDownload: downloader(wrong) });
+        const saved = harness.write(harness.dirs.update, 'demo-prod-v1.2.0.asar', good);
+        await expect(harness.lib.download({ url: 'https://x/release.asax', name: 'demo', env: 'prod', version: '1.2.0' }))
+            .rejects.toThrow(field === 'main' ? '缺少 main' : `${field}=`);
+        expect(JSON.parse(fs.readFileSync(saved, 'utf8'))).toEqual(good);
+        await expect(harness.lib.get('demo', { env: 'prod', version: '1.2.0' })).resolves.toMatchObject({
+            name: good.name, env: good.env, version: good.version, main: path.join(saved, good.main),
+        });
+        expect(fs.readdirSync(path.join(harness.dirs.update, '.downloading'))).toEqual([]);
+    });
+
+    it('旧版按 URL 文件名存储的缓存仍可选到，新应用下载不覆盖它', async () => {
+        harness = createHarness({ startDownload: downloader(descriptorOf('beta', '1.2.0')) });
+        const legacy = harness.write(harness.dirs.update, 'release.asar', descriptorOf('alpha', '1.0.0'));
+        await harness.lib.download({ url: 'https://x/release.asax', name: 'beta', env: 'prod', version: '1.2.0' });
+        await expect(harness.lib.get('alpha', { env: 'prod' })).resolves.toMatchObject({
+            name: 'alpha', version: '1.0.0', main: path.join(legacy, 'main/pkg.js'),
+        });
+        await expect(harness.lib.get('beta', { env: 'prod' })).resolves.toMatchObject({ name: 'beta', version: '1.2.0' });
+    });
+
     it('下载失败时删除临时文件并透传异常', async () => {
         const failure = new Error('network down');
         harness = createHarness({
@@ -340,7 +407,7 @@ describe('libs/pkg download', () => {
         await expect(second).resolves.toMatchObject({ name: 'demo', version: '1.2.0' });
         expect(tasks[0].cancel).toHaveBeenCalledTimes(1);
         expect(tasks[1].cancel).not.toHaveBeenCalled();
-        expect(listUpdate(harness.dirs.update)).toEqual(['b.asar']);
+        expect(listUpdate(harness.dirs.update)).toEqual(['demo-prod-v1.2.0.asar']);
     });
 
     it.each(['success', 'failure'])('任务 %s 后移除取消监听，后续 abort 不再取消旧任务', async result => {
@@ -370,7 +437,7 @@ describe('libs/pkg download', () => {
             .resolves.toMatchObject({ version: '1.2.0' });
         await expect(harness.lib.download({ url: 'https://x/b.asax', name: 'demo', env: 'prod', integrity: '0'.repeat(64) }))
             .rejects.toThrow(/完整性校验失败/);
-        expect(listUpdate(harness.dirs.update)).toEqual(['a.asar']);
+        expect(listUpdate(harness.dirs.update)).toEqual(['demo-prod-v1.2.0.asar']);
     });
 
     it('第一次下载前清空 .downloading/ 并删除旧版本留下的临时文件，正式的包保留', async () => {

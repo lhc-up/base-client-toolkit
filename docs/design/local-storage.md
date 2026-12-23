@@ -26,7 +26,7 @@
 | `Store/__store__.json` | `libs/store.set/get/remove` 的小型值存储，支持点路径 | 跨启动保留，业务删除指定 key；不能当临时解压目录清理 |
 | `Store/files/<key>` | `libs/store` 的独立文件存储，key 就是文件名，不自动加后缀 | 跨启动保留，由业务调用 `removeFile` 清理；答案、过程文件的具体策略由业务定义 |
 | `Resource/` | `paths.storageResource`；通用下载、解压 capability 按 scope 在其中组织文件 | toolkit 不在启动时清空；具体子目录由调用方管理 |
-| `Packages/*.asar` | `libs/pkg` 下载并校验后的应用包，供首页包／子应用加载 | 跨启动复用；调用方在加载前调用 `removeOtherVersions`，只清同名、同 env、非选中版本，保留其他包和其他环境 |
+| `Packages/*.asar` | `libs/pkg` 下载并校验后的应用包，新下载按包描述的 name/env/version 编码命名，供首页包／子应用加载；旧命名仍可读取 | 跨启动复用；调用方在加载前调用 `removeOtherVersions`，只清同名、同 env、非选中版本，保留其他包和其他环境 |
 | `Packages/.downloading/` | `libs/pkg.download` 的未完成下载文件 | 本次运行第一次下载前清理上次残留；完成后晋升到 `Packages/*.asar`；仅启动而未下载时不会触发清理 |
 | `Packages/.install-result.json` | Linux 静默安装结果，由安装脚本写入 | 宿主下次启动调用 `consumeInstallResult` 读取并尝试删除，不是待加载应用包 |
 

@@ -149,9 +149,15 @@ BC_DEV_PKG_SOURCES=
 | 方法 | 作用 |
 |---|---|
 | `get(name, { env, version?, source? })` | 按来源取包（§4）。异步：`devServer` 需要读 dev server 上的描述文件。`source` 一般不传，宿主需要明确指定来源时才传（如 §5.4 的回落） |
-| `download({ url, name, env, version?, integrity?, headers?, onProgress?, signal? })` | 下载到下载目录：先写不带后缀的临时文件，校验后改名为 `.asar`；名称、环境、版本与预期不符时删除文件并抛错。可通过 AbortSignal 取消本次下载，中止请求并清理临时文件后以 DOWNLOAD_CANCELLED 拒绝，不影响其他下载 |
+| `download({ url, name, env, version?, integrity?, headers?, onProgress?, signal? })` | 下载到下载目录：先写不带后缀的临时文件，描述和预期身份校验后，以包名、环境、实际版本命名为 `.asar`；校验失败删除本次临时文件并抛错，保留之前的好包。可通过 AbortSignal 取消本次下载，中止请求并清理临时文件后以 DOWNLOAD_CANCELLED 拒绝，不影响其他下载 |
 | `removeOtherVersions(pkg)` | 删除下载目录中同名、同环境的其他版本，保留选中版本、其他环境、其他包与内置目录；非 `semver` 来源或缺少 `env` 的包不处理。须在加载该包之前调用（Windows 下被读过的包删不掉）；逐文件删除失败只记日志，宿主也应容错目录读取失败，不阻断启动 |
 | `parseDevSources(raw)` | 解析 `BC_DEV_PKG_SOURCES`（§4.3） |
+
+下载缓存的正式文件名为 `<编码后的 name>-<编码后的 env>-v<编码后的 version>.asar`，字段取自校验后的包描述，`version` 参数省略时也使用实际版本。例如 `demo`、`prod`、`1.2.0` 对应 `demo-prod-v1.2.0.asar`。URL 的文件名只用于检查下载地址是否为 `.asax` / `.asar`，不再决定缓存名称，因此多个包都叫 `release.asax` 也不会互相覆盖；同一身份换下载地址仍替换同一个缓存文件。
+
+字段中的小写字母、数字、点和下划线保持原样，其余字符按 URI 字节编码；连字符也编码，避免字段边界歧义，大写字母编码以区分 Windows 文件名大小写。比如 `@eachina/demo` 编码为 `%40eachina%2Fdemo`，名称中的 `-` 编码为 `%2D`。编码只影响磁盘文件名，返回包信息中的名称、环境、版本不变。
+
+选包继续读取包描述，不依赖文件名；旧版按 URL 文件名存储的 `.asar` 仍可选，不批量改名或迁移。旧同身份文件与新命名文件暂时共存时仍沿用现有同版本选择规则；`removeOtherVersions` 的同名、同环境、非选中版本清理规则不变。
 
 ### 5.4 启动页口径
 

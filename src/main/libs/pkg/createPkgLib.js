@@ -42,6 +42,18 @@ const DOWNLOADING_DIR = '.downloading';
 const LEGACY_TEMP_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.tmp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
 
 /**
+ * 缓存文件按包身份命名，不使用下载地址的文件名。
+ * 各字段编码连字符、路径字符和大写字母，避免字段拼接歧义及 Windows 大小写碰撞。
+ */
+function downloadedFileName({ name, env, version }) {
+    const part = value => value.replace(/[^a-z0-9._]/gu, char => {
+        const encoded = encodeURIComponent(char);
+        return encoded === char ? `%${char.codePointAt(0).toString(16).toUpperCase()}` : encoded;
+    });
+    return `${part(name)}-${part(env)}-v${part(version)}.asar`;
+}
+
+/**
  * @param {Object} deps
  * @param {import('path')} deps.path
  * @param {import('fs-extra')} deps.fse
@@ -387,7 +399,8 @@ function createPkgLib(deps) {
     /**
      * 下载包（`.asax` / `.asar` 地址）到下载目录：先写不带后缀的临时文件，校验后改名为 `.asar`。
      *
-     * 名称、环境、版本与预期不符时删除文件并抛错，不让错包留在下载目录。
+     * 名称、环境、版本与预期不符时删除临时文件并抛错；校验通过后按这三个字段命名，
+     * 不同包的同名下载地址不会互相覆盖。
      * 卡住的下载由 `libs/download` 的空闲超时结束。
      *
      * @param {Object} option
@@ -431,7 +444,6 @@ function createPkgLib(deps) {
         const stagingDir = path.join(dir, DOWNLOADING_DIR);
         fse.ensureDirSync(stagingDir);
         const tempPath = path.join(stagingDir, randomUUID());
-        const finalPath = path.join(dir, sourceName.replace(ASAX_RE, '.asar'));
 
         let task;
         const cancel = () => task.cancel();
@@ -452,6 +464,7 @@ function createPkgLib(deps) {
 
             const descriptor = readPkgDescriptor(tempPath);
             if (!descriptor) throw new Error(`${PREFIX} 下载的文件不是有效的包：${url}`);
+            assertDescriptor(descriptor, tempPath);
             const mismatches = [['name', name], ['env', env], ['version', version]]
                 .filter(([k, expected]) => expected !== undefined && descriptor[k] !== expected)
                 .map(([k, expected]) => `${k}=${descriptor[k]}（预期 ${expected}）`);
@@ -459,6 +472,7 @@ function createPkgLib(deps) {
                 throw new Error(`${PREFIX} 下载的包与预期不符：${mismatches.join('，')}`);
             }
 
+            const finalPath = path.join(dir, downloadedFileName(descriptor));
             removeAsarFile(finalPath);
             fse.renameSync(tempPath, finalPath);
             logger.info(`${PREFIX} ${name}：已下载 ${path.basename(finalPath)}`);
