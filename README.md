@@ -148,6 +148,12 @@ const store = require('@base-client/toolkit/main/libs/store');
 > 落点在 `{store}` 根）。现已改为异步 + 二进制直写 + 子目录，**对应调用方需要 `await`、
 > 返回类型由 `string` 变 `Buffer`，旧位置的遗留文件不会被读到**。
 
+## 本地目录
+
+完整路径、用途、保留周期与清理入口见 [本地目录与数据生命周期](docs/design/local-storage.md)。包含：跨系统宿主数据根、`UserData` 下的 `Logs`／`Packages`／`Resource`／`Store`、包下载残留、日志导出、安装临时文件、浏览器 Session，以及业务解压工作区的归属。
+
+`main/paths` 定义可写运行数据的位置，frame 的 `paths` 定义源码／编译产物位置；两者职责不同。业务增加落盘目录时须同步该索引与业务文档，不仅修改路径代码。
+
 ## Capability（`/main/capability/*`）
 
 capability 是 renderer 可直接使用的一件完整事情，通过 `serviceSchema`/`noticeSchema` 挂载：

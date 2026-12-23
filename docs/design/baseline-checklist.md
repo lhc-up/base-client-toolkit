@@ -168,7 +168,50 @@ Linux 测试清单补充项（未实测，各 Linux 行都跑）：
 2. ~~F8 龙芯镜像源：仅写文档，还是 frame 内置镜像配置~~：frame 内置并加检查（2026-11-21）。
 3. ~~问卷 `docs/base-client/已知问题.md` 的既有更新提交（`39fcdf98`）保留还是撤销~~：已关闭，保留（2026-11-21）。
 
-## 8. 进度记录（最近一次：2026-12-21）
+## 8. 进度记录（最近一次：2026-12-23）
+
+### 8.0 2026-12-23
+
+- 用户要求“提交，然后下一条”，本轮已确认改动已提交：问卷 feature-base-client `ad06e0393a0b933ad88522fe0d9a9f91478a6721`（R14 打包入口、F4 恢复旧行为、F6 交互题流程/工作区及目录文档）；整合 feature-base-client `078a08c261ddfd2dd75c27fc5769e5836e1eddb0`（R14 入口、R15 页面上下文及目录文档）；frame main `e63ba2f43cc4f3ba7d8046fe628d8b47b8f2fc39`（目录职责文档）。toolkit 的本目录索引/README/pkg-source/本记录随本次文档提交保存；未改公共包实现/版本/依赖，未推送或发布。frame 原有未跟踪 docs/plans 未纳入提交。下一项 F7 按既定流程先 fetch 最新 develop 再说明，其他项不自动获修改授权；整体仍 25/42、剩 3 项，F 组未结束。
+
+- F6③ 用户明确同意后实施完成，F6 三处全部处理：①缓存校验保留，②先前已恢复统一既有解密后解压，③问卷 interactive.js 根改为宿主 Resource/_interactive，pkg.activate 异步等待初始化清理完成；无新 UserData 顶层，原始缓存/_packages/其他宿主/旧共享临时目录不删除，iframe-resource 仅允许工作区。修改前两仓 develop 成功 fetch，问卷 4f0894b491a5e6ea0f649ed7dac18120108623e5、整合 7ebf12e9fde82bf635d7e9a5c66cb7624f212492 未变。新增两项真实私有临时目录/实际生命周期测试，结合原交互题超时、资源下载/预下载及升级交接，共 5 套件 15 项通过；改动主进程文件 lint、四仓 diff 及 11 份文档的 16 个本地链接检查通过。解密/解压为替身，无真实题包/完整客户端/全部系统验收。
+- 用户追加要求形成明确目录说明，已完成：新增 [本地目录与数据生命周期](local-storage.md) 作为通用索引及 README 入口，补齐根、用途、跨启动保留与清理时机，覆盖临时/Session/安装资源/构建输出；问卷技术约定 §6 完整业务表，整合 docs/本地存储目录.md 及 README/基座设计入口，frame README 职责入口。旧问卷详细设计标明迁移前范围并链接现行表，pkg-source 修正副本只在本次首次需要复制时清理的描述。跨平台根以 Electron 22.3.1 官方 app.getPath 定义核对。仅公共包文档变化，无须发布公共实现；未动 frame 原有未跟踪 docs/plans。F6 子项完成、F 组未结束，整体仍 25/42、剩 3 项，下一 F7；未提交/推送/发布。
+
+- F6③ 目录现状/生命周期澄清：用户追问 _interactive 的现用途及能否初始化清理。重新 fetch 两仓最新 develop 均未变；当前/最新两仓及正式依赖源码没有 _interactive 定义或读写，本机两宿主默认该目录也不存在。它是本轮拟在既有 Resource 下新增的专用工作子目录，非已存在目录，前文图示未标清拟新增需纠正。原始题包/现有 _packages 是可跨启动复用的持久缓存，不能启动清；.dec.zip 是立即清的过程件，解压文件需留给 iframe 使用，当前由资源清理入口或下次初始化清。新子目录若采用只装这些可重建工作产物，并在单实例/宿主隔离且页面开放前 await 清理的条件下初始化清本子目录，不清整个 Resource 或未知同名已有数据。第三项仍只说明未获实施批准，未改业务代码；①保留/②已改状态不变。
+
+- F6③ 用户要求优先沿用 UserData 现有顶层目录，不合适才商议其他位置；已记录为目录约束。仅说明的新方案改为现有 Resource/_interactive，每题 UUID，取代此前新增 UserData/Interactive 顶层及运行 UUID 根建议。初始化只清该子目录、保留试卷/_packages，宿主隔离/同宿主单实例及 await 初始化方案沿用。R13 允许根仍只注册 _interactive；正式 protocol.js handler 配合注册替身的四组调用确认本目录放行、其他试卷/_packages/相似前缀拒绝，材料 C:/Users/haoluo2/AppData/Local/Temp/f6-directory-plan-9OQbD1/results.json，非完整客户端验收。问卷 develop 再次成功 fetch 仍 4f0894b491a5e6ea0f649ed7dac18120108623e5。③尚未获实施批准、未改业务代码，①保留/②已改状态不变，整体仍 25/42、剩 3 项，未提交/推送/发布。
+
+- F6③ 用户追问具体改法后仅说明，未获实施批准。再次成功 fetch 两仓，问卷 develop 4f0894b491a5e6ea0f649ed7dac18120108623e5、整合 7ebf12e9fde82bf635d7e9a5c66cb7624f212492 未变；当前两宿主均先按 name 设 userData、单实例锁失败不进入加载，paths.storageResource 默认宿主 userData/UserData/Resource 且无覆盖。最新建议取代早期每次运行 UUID 根：改用 storageResource 同级的宿主固定 Interactive 根，每题仍 UUID，启动仅清本宿主该根、复用根并清残留；异宿主 userData 隔离，同宿主已有单实例锁。pkg.activate 改 async 并 await initInteractive（正式 host.mount 已 await activate），避免初始化未完成即进入页面；协议允许根只指 Interactive，不扩大资源可读范围。仅拟改问卷 interactive.js/pkg.js，无需公共包改动；旧系统临时共享根不主动删除。该方案尚未实施/测试；①保留、②已改的状态不变，整体仍 25/42、剩 3 项，未提交/推送/发布。
+
+- F6② 用户明确“2可以”后单独实施完成：执行前再次成功 fetch 问卷最新 develop 仍 4f0894b491a5e6ea0f649ed7dac18120108623e5；仅改问卷 interactive.js，移除普通 ZIP 识别/分流与失效日志，恢复统一调用既有 decryptFile 后解压，失败诊断读头保留，现有超时/清理与解密实现均未改变。既有 interactive-timeout.test.js 三项调整为该题包合同后 3/3 通过，主进程源文件 lint 与 diff 检查通过；解密/解压为替身，未真实题包/后台/客户端验收。①缓存校验保持已确认保留，③目录未获批准、未修改；已回答拟议运行 UUID 每次启动建新根，多次启动多个根、现有只清题子目录会留运行根，不能只说崩溃才有残留。②的批准不扩展③；未提交/推送/发布，F6/F 组未结束，整体仍 25/42、剩 3 项。
+
+- F6 分项决定更新：用户明确“1、保留缓存校验”，①已确认保留并关闭，无新增业务修改；②如何识别普通 ZIP、③是否固定解压目录仍是说明问题，未授权恢复格式约定或修改目录。当前识别读取前 4 字节 PK\x03\x04；当前固定根为系统 temp/questionaire-interactive，每次打开仍有随机 UUID 子目录，初始化会删除整个固定根。②③待决定，授权不扩展；F6/F 组均未结束，整体仍 25/42、剩 3 项，未新增业务代码修改/提交/推送/发布。
+- F6 进一步方案说明：用户担心普通 ZIP 误识别并询问目录具体改法。已再次 fetch 问卷确认 develop SHA 未变；当前直接解压失败无自动转原解密重试，会清自身文件并返回空入口，交互题界面提示资源加载超时。②建议恢复原客户端统一使用既有解密函数后解压；③拟将根改为系统 temp/questionaire-interactive-<本次运行 UUID>，每题保留 UUID 子目录，init 只建自己的根，沿用现有清理入口处理自己记录的目录，协议允许根绑定本次运行目录；不再启动时全局清残留，异常退出可能留残留与旧版一致。仅说明方案，②③未获实施批准，未新增业务修改或算法分析。
+
+- 当前 F6 待用户决定：先成功 fetch 两仓最新 develop（问卷 4f0894b491a5e6ea0f649ed7dac18120108623e5、整合 7ebf12e9fde82bf635d7e9a5c66cb7624f212492）。原 F6 内三处分别说明，不增分母：实际缓存/AnswerUtil.getPaper 方法证明人工坏内层旧直接返回、当前拒写或删除后回落远端，正常缓存一致，外层坏 JSON 两版都未删除；普通 ZIP 分支是当前新增，未验证线上实际题包格式；两份实际交互模块共用私有合成 temp，第二份 init 删除第一份模拟活动文件，旧每题 temp/uuid 无启动全局清根。整合自身无交互模块，通过装载问卷包使用。当前建议保留缓存校验、恢复原客户端题包输入约定、临时目录按运行实例隔离且只清自己创建的目录，协议边界沿用 R13；各处需单独或明确整体批准，不因目录修复自动批准其余项。坏数据/多实例均为人工触发条件，无真实并发客户端/后台或默认必现证据；未运行解密实现、未新增业务修改/测试/提交/推送/发布。材料 C:/Users/haoluo2/AppData/Local/Temp/f6-review-KE0o0k。整体仍 25/42、剩 3 项，F 组未结束。
+
+- F 组 F5 用户明确回复“保留正确排序”，已正常关闭：保留正式 toolkit 0.1.3 的 semver.rcompare 降序和同版本内置优先，不恢复旧拼接数字排序，无新增公共包或宿主实现修改，Q10/已有升级降版本规则不重开。最近复核成功 fetch 最新问卷 develop 4f0894b491a5e6ea0f649ed7dac18120108623e5；三组实际函数/人工合成临时文件验证，单版本及 2.7.9/2.7.10 一致，2.7.10/2.8.0 旧错选前者、当前选后者。具体多版本组合是人为测试条件，不是用户真实缓存已发现的问题；无真实 asar/完整客户端/后台下载验收。材料 C:/Users/haoluo2/AppData/Local/Temp/f5-review-RCss2L/results.json。整体仍 25/42、剩 3 项，F 组未结束，下一待确认 F6；未新增业务修改/提交/推送/发布，授权不延伸其他项。
+
+- F4 最终已获用户批准并实施完全恢复旧行为（取代早期保留宽度兜底的建议）：已说明初始宽度 0 是手动边界测试、非默认客户端启动实测；用户在询问完整恢复方案后明确要求修改。仅改问卷 App.vue：根字体 mounted 一次计算，不保留 0 防护/字体 resize；删除额外 onReady 校时与无实测支持的注释，原路由/可见性校时、安卓高度监听、失败捕获保留。执行前重新成功 fetch，最新 develop 仍 4f0894b491a5e6ea0f649ed7dac18120108623e5。4 次真实宽度方法调用和 6 组 Chrome + 实际 Vue/VueRouter/根组件方法的受控用例与 develop 完全一致；脚本解析/实际 script lint、模板编译及 diff 检查通过。接口/用户信息为替身，无完整客户端/真实后台验收；材料 C:/Users/haoluo2/AppData/Local/Temp/f4-restore-Kfkxn8。未提交/推送/发布、未改公共包实现；F4 子项完成，F 组未结束，整体仍 25/42、剩 3 项，下一待确认 F5。
+
+- 用户回复“下一条”后，F3 按 Web/localStorage 范围核对正常关闭，保留当前封装、不改业务代码、不计修复。当前 F4（原有 rem/首次校时两处变化，不新增清单项）待决定：成功 fetch 最新问卷 develop 仍为 4f0894b491a5e6ea0f649ed7dac18120108623e5，实际旧/新方法确认持续 resize 改变 rem；真实 Chrome + Vue/VueRouter 配合实际根组件 mounted/watch/refreshSysDate 的六组受控用例中，匿名懒加载与普通首次拦截后恢复入口均旧 1 次校时、当前 2 次，普通入口新增一次在 route.name 为空时；登录放行对照均 0 次。建议保留初始 0 宽度防护与首次有效宽度恢复，恢复后移除该监听，不持续缩放；移除额外 onReady 校时，保留原路由/可见性校时及已有失败捕获。未实施，接口及用户信息为替身、无真实后台验收；材料 C:/Users/haoluo2/AppData/Local/Temp/f4-review-xLg2C0，详细结论见外部清单 F4。整体仍 25/42、剩 3 项，F 组未结束；未提交/推送/发布。
+
+- F3 范围纠正：用户补充匿名作答实际使用 Web/localStorage，因此不能把客户端文件存储分支计作本项业务差异。再次 fetch 后问卷最新 develop 仍 4f0894b4；读取最新旧源码及当前源码，执行实际 Web 方法/适配层新旧各 6 场景共 12 次，入口成功/失败、匿名项目不可用、提交完成及普通清理控制组的删除和路由结果均相同；实际 appInfo 的 target=web 得到 isElectron=false。重新进入匿名入口清草稿是新旧共同表现，撤回“需要接受当前清理语义改变”的判断。建议保留当前封装、正常关闭 F3，待用户确认；不改业务代码、不计修复，整体仍 25/42。材料 C:/Users/haoluo2/AppData/Local/Temp/f3-review-1798006277290/web-scope-results.json；此前客户端合成缓存探针仅为历史参考。
+
+- 用户重申所有清单项核对必须基于 develop 最新代码：每条先 git fetch origin develop，记录更新后的提交 SHA，再用实际源码对比；两项目分别拉取核对，禁止以迁移起点/旧快照/未更新的本地 develop 或历史探针替代。拉取失败须说明最新基线未确认，不能声称完成最新对比。固定流程已写入 D:/Desktop/npm/develop-diff-2026-12-01.md，不改变各项需单独确认的授权边界。
+- F2 用户单独明确选择保留当前修正，关闭该子项：保留模拟测评入口异常参数分支正确的 this.$router.replace，当前已有正确代码、无需新增业务修改；12 组实际 mounted 方法探针通过，材料 C:/Users/haoluo2/AppData/Local/Temp/f2-review-ZpB9fS。随后再次成功 fetch 两仓，问卷最新 develop 仍 4f0894b4、整合仍 7ebf12e，实际旧 $rtoer/当前 $router 与探针基线一致。未提交/推送/发布；F 组整体未结束，整体仍 25/42、剩 3 项，下一待确认 F3，其他项不自动获批。
+
+- F 组子项 F1：用户明确批准保留当前 choosePaper → choose.vue 的重新登录事件监听，认定原版漏接属于明显低级错误、本次允许修复；同时明确本次批准不能延伸到其他清单问题，不构成“所有低级错误可直接修”的通用授权。当前代码已有监听，确认保留并关闭 F1，无新增业务代码变更；最新 develop 对照及真实 Vue 事件/实际父 reLogin 方法 4 组受控验证通过，材料 C:/Users/haoluo2/AppData/Local/Temp/f1-review-KBwhtj/results.json。未提交/推送/发布；F 组未结束，整体仍 25/42、剩 3 项，其他子项继续逐条确认。
+
+- R15 用户明确要求整合客户端接入页面上下文：保留 .env 的 BC_PAGE_CONTEXT=/portal 与 bizConfig.pageContext，首页路由直接读取该字段，路径由 /page/index.html 改为 /portal/index.html，路由名仍为 index；删除 interface/context.js 原写死的 /page/name 导出，补使用说明。没有按此前建议删除页面上下文，没有改问卷、hostMap/R10、frame/toolkit，也未顺带清理 BC_DEV_PKGS 或 README 的 yalc 段。
+- 验证：正式 frame loadEnv/UserEnvPlugin + webpack 编译实际配置与路由，prod/test/临时 env 覆盖 /custom/portal 三组无错误/警告；真实 VueRouter 执行实际 App.vue mounted，首次进入/带参数恢复共 6 次导航通过。整合 28 项回归（已记录的非隔离 runner + 显式文件列表）、lint、语法与 diff 检查通过。未运行完整 Electron/真实首页或安装包；未提交/推送/发布。材料 C:/Users/haoluo2/AppData/Local/Temp/r15-page-context-1797996485943。
+- 随后用户回复“继续”，R15 余下两处已完成：删除整合 .env 的 BC_DEV_PKGS 空声明，README 依赖段改为正式 npm 包、package.json/lock 版本职责、npm ci 安装和 npm ls 版本检查。正式 frame loadEnv 核对四环境仅少废弃变量，npm ls/lock 均为 registry frame 0.1.2/toolkit 0.1.3，diff 检查通过；未改依赖版本、未执行重新安装，也未为纯配置/文档清理重复此前通过的回归。报告 cleanup-results.json 位于同一材料目录。
+- R15 整项本地完成，未提交/推送/发布，无需公共包发布；整体 25/42、低 3/6，其余优先级不变，14 项确认不改关闭、剩 3 项（Z1/R9/F 组），下一条第 42 条 F1–F10 组。此前“删除未用 pageContext”的建议已由用户明确接入要求取代，当前它已有消费者，后续不得作为死配置删除。
+
+### 8.0 2026-12-22
+
+- 第 40 条 R14 已按用户最终确认方案修改：两业务恢复固定目标快捷命令，删除独立 npm pack；仅 pack:win:sign 固定 Windows ia32 签名，其他 Windows 可手动追加 --sign。龙芯快捷名改为旧世界 loongarch64；问卷 pack:child/pack:pkg 同时保留，并用少量业务脚本保存 Linux arm64/x64 两次构建产物，失败停止且保留已完成结果。环境默认 prod，追加统一 -- --env，不增加旧裸参数转换或框架修改，也未固定个人调试环境。
+- 验证：问卷 76+61 项测试、两项目 lint/语法/diff 检查通过；28 次隔离环境实际 npm + 正式 frame CLI 检查通过（构建 action 使用合成产物、文件管理器已拦截），覆盖默认/临时环境、目标/模式、签名配置、post 钩子和批量失败退出。旧 npm test 的 renderer 通配符在 Node 22 下未展开，本次显式展开同一文件列表验证；未真实打安装包或执行签名。材料 C:/Users/haoluo2/AppData/Local/Temp/r14-verification-1797907485288。未提交/推送/发布，无需发布 frame/toolkit。整体 24/42、低 2/6，其余优先级不变；14 项确认不改关闭、4 项待决定（Z1/R9/R15/F 组），下一条第 41 条 R15。完整决定见 D:/Desktop/npm/develop-diff-2026-12-01.md。
 
 ### 8.0 2026-12-21
 
