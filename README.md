@@ -2,6 +2,8 @@
 
 **Electron 增强工具包**，提供 Service、Notice、BaseWindow、窗口/系统工具库，以及 renderer 可直接使用的运行时 capability。
 
+维护入口：[迁移阶段交接与重新 clone](docs/design/migration-handoff-2026-12-25.md)。原始设计与最终迁移决定已保存在 [历史索引](docs/design/history/README.md)，维护不依赖旧工作目录。
+
 包边界为显式子路径导出，**没有根聚合入口**（`require('@base-client/toolkit')` 不可解析）。
 
 ## 安装
